@@ -11,6 +11,8 @@
 
 只针对**蒸馏或量化过的中文**小模型（ONNX 权重），体积从 20 MB 到 400 MB，普通笔记本 CPU 就能跑，不需要显卡、不需要配 Python 环境（用打包版的话）。
 
+**下载**：[GitHub Releases](https://github.com/460275097/tts-lab/releases) ｜ [百度网盘（国内更快）](https://pan.baidu.com/s/5TFZIR8ifAsQIIMlYcl2KWQ)
+
 ---
 
 ## 目录
@@ -103,7 +105,13 @@
 
 > 打包版把 `models/`、`data/`、`outputs/` 放在 exe 同一目录即可继续使用已有模型与数据。
 
-### 方式二：从源码跑
+### 方式二：百度网盘（国内下载更快）
+
+链接：https://pan.baidu.com/s/5TFZIR8ifAsQIIMlYcl2KWQ
+
+GitHub 打不开或下载慢的话走网盘，里面是同一份 `TTS-Lab-v1.3.exe` 与试听样例。
+
+### 方式三：从源码跑
 
 ```powershell
 git clone https://github.com/460275097/tts-lab.git
