@@ -1,5 +1,10 @@
 # 中文朗读模型试听台 v1.3
 
+![version](https://img.shields.io/badge/version-1.3-2f6feb)
+![platform](https://img.shields.io/badge/platform-Windows%2010%2F11-0078d4)
+![python](https://img.shields.io/badge/python-3.10%2B-3776ab)
+![runtime](https://img.shields.io/badge/inference-ONNX%20Runtime%20%C2%B7%20CPU-15803d)
+
 一个 Windows 桌面工具，用来**真的听**中文朗读模型，并把它们的差别**量化测出来**。
 
 输入公开模型仓库地址 → 自动下载 → 自动识别引擎（VITS / Piper / Matcha / Kokoro）→ 选文本试听 → 批量客观测评 → 综合排行榜 → 盲听 A/B 累加 Elo → 一键导出报告。
@@ -97,7 +102,7 @@
 
 ### 方式一：直接跑打包版
 
-1. 到 [Releases](../../releases) 下载 `中文朗读模型试听台-v1.3.exe`（单文件，无需安装）。
+1. 到 [Releases](https://github.com/460275097/tts-lab/releases) 下载 `TTS-Lab-v1.3.exe`（单文件，约 54 MB，无需安装）。
 2. 双击运行。首次启动会在 exe 同目录建 `models/`、`outputs/`、`data/`。
 3. 在「推荐」里选一个模型（推荐先试 `Piper 华言 x_low`，约 21 MB）→「下载选中的推荐模型」→ 下完点试听。
 
@@ -106,7 +111,7 @@
 ### 方式二：从源码跑
 
 ```powershell
-git clone https://github.com/<your-name>/tts-lab.git
+git clone https://github.com/460275097/tts-lab.git
 cd tts-lab
 
 python -m venv .venv
