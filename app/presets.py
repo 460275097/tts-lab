@@ -1,7 +1,10 @@
-"""推荐的中文蒸馏 / 量化朗读模型（均可直接从 hf-mirror 拉取）。"""
+"""推荐的蒸馏 / 量化朗读模型（均可直接从 hf-mirror 拉取）。
+
+名称带【英】【中英】前缀的是英文 / 中英混合模型，与中文模型区分显示。
+"""
 
 # name, repo, type, size, note
-PRESETS = [
+ZH_PRESETS = [
     ("Piper 华言 x_low（极轻量）", "csukuangfj/vits-piper-zh_CN-huayan-x_low", "VITS/Piper", "约 21 MB",
      "蒸馏小模型，下载最快，适合先试听"),
     ("小雅 int8（量化女声）", "csukuangfj2/vits-piper-zh_CN-xiao_ya-medium-int8", "int8 量化", "约 21 MB",
@@ -20,6 +23,81 @@ PRESETS = [
      "多人声，吐字清晰"),
     ("AISHELL3 int8 量化", "csukuangfj/vits-zh-aishell3", "VITS 174 说话人", "约 344 MB（含 fp32）",
      "自带 int8 版本，可与 fp32 对比"),
-    ("Kokoro 多语种量化", "csukuangfj/kokoro-multi-lang-v1_0", "Kokoro 量化", "约 401 MB",
-     "中英混读强，体积偏大"),
 ]
+
+EN_PRESETS = [
+    ("【英】Piper amy-low（女声）", "csukuangfj/vits-piper-en_US-amy-low", "VITS/Piper", "约 81 MB",
+     "英文超轻量女声，16 kHz，下载最快"),
+    ("【英】Piper lessac-medium（女声）", "csukuangfj/vits-piper-en_US-lessac-medium", "VITS/Piper",
+     "约 81 MB", "英文经典女声，22.05 kHz"),
+    ("【英】Piper ryan-low（男声）", "csukuangfj/vits-piper-en_US-ryan-low", "VITS/Piper", "约 81 MB",
+     "英文男声，16 kHz（CC BY-NC-SA，不可商用）"),
+    ("【英】Piper alba-medium（英音女声）", "csukuangfj/vits-piper-en_GB-alba-medium", "VITS/Piper",
+     "约 81 MB", "英式发音女声，22.05 kHz"),
+    ("【英】Piper libritts 904 音色", "csukuangfj/vits-piper-en_US-libritts_r-medium", "VITS/Piper",
+     "约 97 MB", "904 个说话人，适合快速挑音色"),
+    ("【英】Matcha 英文 ljspeech（蒸馏）", "csukuangfj/matcha-icefall-en_US-ljspeech", "Matcha 蒸馏",
+     "约 92 MB + 声码器", "英文 Matcha，声码器与中文 Matcha 共用"),
+    ("【英】Melo 英文（5 女声）", "csukuangfj/vits-melo-tts-en", "VITS", "约 175 MB",
+     "5 个英文女声，44.1 kHz"),
+    ("【中英】Melo 中英混读", "csukuangfj/vits-melo-tts-zh_en", "VITS", "约 245 MB（int8 53 MB）",
+     "中英混读，44.1 kHz，英文用 lexicon 不外挂 espeak"),
+    ("【中英】Kokoro 多语种量化", "csukuangfj/kokoro-multi-lang-v1_0", "Kokoro 量化", "约 401 MB",
+     "英文 / 中文多语种，中英混读可用，体积偏大"),
+    # ---- v1.4.3 新增：逐个下载 + 真实合成验证过「试听台能出声」的英文 / 中英混合模型 ----
+    ("【英】Inflect Nano v2（3.96M）", "csukuangfj/vits-inflect-en-nano-v2", "VITS/Piper（蒸馏）",
+     "约 16 MB", "最小英文模型，24 kHz 男声，Apache-2.0 可商用"),
+    ("【英】Inflect Micro v2（9.36M）", "csukuangfj/vits-inflect-en-micro-v2", "VITS/Piper（蒸馏）",
+     "约 38 MB", "比 Nano 自然一点，24 kHz 男声，Apache-2.0 可商用"),
+    ("【英】Piper amy-medium（女声）", "csukuangfj/vits-piper-en_US-amy-medium", "VITS/Piper", "约 63 MB",
+     "amy low 的 medium 版，22.05 kHz 更饱满"),
+    ("【英】Piper ryan-medium（男声）", "csukuangfj/vits-piper-en_US-ryan-medium", "VITS/Piper", "约 63 MB",
+     "英文男声 medium，22.05 kHz（沿用 ryan 系列非商用条款）"),
+    ("【英】Piper lessac-high（女声）", "csukuangfj/vits-piper-en_US-lessac-high", "VITS/Piper", "约 114 MB",
+     "lessac 高音质版，22.05 kHz，细节更清晰"),
+    ("【英】Piper danny-low（男声）", "csukuangfj/vits-piper-en_US-danny-low", "VITS/Piper", "约 63 MB",
+     "低沉男声，16 kHz，速度快"),
+    ("【英】Piper kathleen-low（女声）", "csukuangfj/vits-piper-en_US-kathleen-low", "VITS/Piper", "约 63 MB",
+     "轻快女声，16 kHz，省资源"),
+    ("【英】Piper hfc_female 女声", "csukuangfj/vits-piper-en_US-hfc_female-medium", "VITS/Piper", "约 63 MB",
+     "清晰女声，22.05 kHz"),
+    ("【英】Piper glados（GLaDOS）", "csukuangfj/vits-piper-en_US-glados-high", "VITS/Piper", "约 114 MB",
+     "《传送门》GLaDOS 机械女声，22.05 kHz，high 档首字延迟约 3 秒"),
+    ("【英】Piper ljspeech-high 女声", "csukuangfj/vits-piper-en_US-ljspeech-high", "VITS/Piper", "约 114 MB",
+     "LJSpeech 单人女声高音质，22.05 kHz"),
+    ("【英】Piper alan-medium 英音", "csukuangfj/vits-piper-en_GB-alan-medium", "VITS/Piper", "约 63 MB",
+     "英式男声，22.05 kHz"),
+    ("【英】Piper jenny_dioco 女声", "csukuangfj/vits-piper-en_GB-jenny_dioco-medium", "VITS/Piper",
+     "约 63 MB", "英式女声，22.05 kHz"),
+    ("【英】Piper cori-high 英音", "csukuangfj/vits-piper-en_GB-cori-high", "VITS/Piper", "约 114 MB",
+     "英式高音质女声，22.05 kHz，high 档首字延迟约 4 秒"),
+    ("【英】Piper vctk（109 音色）", "csukuangfj/vits-piper-en_GB-vctk-medium", "VITS/Piper 多说话人", "约 77 MB",
+     "109 个英式说话人，方便快速挑音色"),
+    ("【英】Piper arctic（18 音色）", "csukuangfj/vits-piper-en_US-arctic-medium", "VITS/Piper 多说话人", "约 77 MB",
+     "CMU Arctic 18 个说话人，男女都有"),
+    ("【英】Coqui VITS ljspeech", "csukuangfj/vits-coqui-en-ljspeech", "VITS/Piper", "约 114 MB",
+     "Coqui 官方 VITS 导出，22.05 kHz，经典英文女声"),
+    ("【英】Coqui VITS vctk 109", "csukuangfj/vits-coqui-en-vctk", "VITS/Piper 多说话人", "约 122 MB",
+     "109 个说话人，Coqui VITS 结构"),
+    ("【中英】Matcha 中英混读（16k）", "csukuangfj/matcha-icefall-zh-en", "Matcha 蒸馏", "约 77 MB + 声码器 54 MB",
+     "中英混读，软件自动配 16 kHz 声码器；英文词表较小，AI/TTS 等词会丢"),
+    ("【中英】Kokoro v1.1 int8（103）", "csukuangfj/kokoro-int8-multi-lang-v1_1", "Kokoro int8 量化", "约 197 MB",
+     "103 音色，24 kHz，中英混读；int8 体积减半，CPU 很慢（RTF 约 3.2）"),
+    # ---- v1.5.0 新增：A 档纯 ONNX 新结构（真实下载并合成验证能出声）----
+    ("【英】Kitten Nano 0.8 int8", "csukuangfj2/kitten-nano-en-v0_8-int8", "KittenTTS int8", "约 28 MB",
+     "A 档新结构：24 kHz、8 音色、CPU 近实时，英文词典用 exe 内置"),
+    ("【英】Kitten Micro 0.8", "csukuangfj2/kitten-micro-en-v0_8", "KittenTTS", "约 45 MB",
+     "24 kHz、8 音色，比 Nano 大一点、自然一点"),
+    ("【英】Kitten Mini 0.8", "csukuangfj2/kitten-mini-en-v0_8", "KittenTTS", "约 82 MB",
+     "Kitten 最大档，24 kHz、8 音色"),
+    ("【英】Supertonic v1.6 int8", "csukuangfj2/sherpa-onnx-supertonic-tts-int8-2026-03-06", "Supertonic int8", "约 96 MB",
+     "A 档新结构：44.1 kHz、10 音色、CPU 很快；MIT 可商用"),
+    ("【英】Supertonic 3 int8", "csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11", "Supertonic int8", "约 145 MB",
+     "Supertonic 新版：44.1 kHz、10 音色，自然度更好"),
+    ("【英】Pocket TTS int8（克隆）", "csukuangfj2/sherpa-onnx-pocket-tts-int8-2026-01-26", "Pocket TTS int8", "约 198 MB",
+     "克隆式：软件已内置参考音色，下载后直接听；只读英文"),
+    ("【中英】MeloTTS 中文 ONNX", "MiaoMint/MeloTTS-ONNX#onnx_exports/zh", "VITS（Melo 导出）", "约 177 MB",
+     "只下 zh 子目录（模型 170 MB + 词典 7 MB）；44.1 kHz，中英混读，MIT"),
+]
+
+PRESETS = ZH_PRESETS + EN_PRESETS

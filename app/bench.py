@@ -1,13 +1,42 @@
-"""客观测评：速度、首字延迟、内存、词表覆盖率（OOV）、结尾截断、稳定性。"""
+"""客观测评：速度、首字延迟、内存、词表覆盖率（OOV）、结尾截断、稳定性。
+
+OOV 口径：
+  中文模型：逐汉字查 lexicon / tokens，缺的标红（drop），音素含未知符号标橙（weak）；
+  英文模型：逐英文单词查模型自带 lexicon，没有 lexicon 的（Piper）查软件内置 CMU 词表；
+  中英混合：汉字走中文口径，英文单词走英文口径。标记按字符下标逐字展开，界面直接染色。
+"""
 import ctypes
+import gzip
 import json
 import os
+import re
 import threading
 import time
 
 import numpy as np
 
 from . import config, engine
+
+EN_WORD_RE = re.compile(r"[A-Za-z]+(?:'[A-Za-z]+)?")
+_EN_WORDS = None
+_EN_WORDS_LOCK = threading.Lock()
+
+
+def en_dict() -> set:
+    """软件内置英文词表（CMUdict 常用词 + 常见科技词），解压后约 12.6 万条。"""
+    global _EN_WORDS
+    if _EN_WORDS is None:
+        with _EN_WORDS_LOCK:
+            if _EN_WORDS is None:
+                words = set()
+                p = os.path.join(config.assets_dir(), "cmudict_words.txt.gz")
+                try:
+                    with gzip.open(p, "rt", encoding="utf-8") as f:
+                        words = {x.strip() for x in f if x.strip()}
+                except Exception:
+                    pass
+                _EN_WORDS = words
+    return _EN_WORDS
 
 
 class _PMC(ctypes.Structure):
@@ -67,8 +96,11 @@ def load_vocab(root: str, spec: dict) -> dict:
                     parts = line.split()
                     if parts:
                         tokens.add(parts[0])
-    chars, bad = set(), set()
-    for rel in [x for x in (spec.get("lexicon") or "").split(",") if x]:
+    lex_rel = spec.get("lexicon") or ""
+    if not lex_rel and os.path.exists(os.path.join(root, "lexicon.txt")):
+        lex_rel = "lexicon.txt"
+    chars, bad, words = set(), set(), set()
+    for rel in [x for x in lex_rel.split(",") if x]:
         path = os.path.join(root, rel)
         if not os.path.exists(path):
             continue
@@ -80,36 +112,70 @@ def load_vocab(root: str, spec: dict) -> dict:
                 ch = parts[0]
                 if len(ch) == 1 and "\u4e00" <= ch <= "\u9fff":
                     chars.add(ch)
-                    if tokens and any(p not in tokens for p in parts[1:]):
-                        bad.add(ch)
+                    if tokens:
+                        # 中文词条里偶尔夹着声调数字（MeloTTS 词典："一 y i 1 1"），引擎按声调处理，不算坏音素
+                        phones = [p for p in parts[1:] if not p.isdigit()]
+                        if any(p not in tokens for p in phones):
+                            bad.add(ch)
+                elif EN_WORD_RE.fullmatch(ch):
+                    words.add(ch.lower())
+                elif ch.lower() in ("sp", "unk") or ch.isdigit():
+                    continue
+                elif EN_WORD_RE.fullmatch(ch.lower()):
+                    words.add(ch.lower())
     if not chars:
         for t in tokens:
             if len(t) == 1 and "\u4e00" <= t <= "\u9fff":
                 chars.add(t)
-    return {"chars": chars, "bad": bad, "tokens": tokens}
+    return {"chars": chars, "bad": bad, "tokens": tokens, "words": words,
+            "lang": spec.get("lang") or "zh"}
 
 
-def count_oov(vocab: dict, text: str) -> tuple:
-    """返回 (缺口字数, 缺口率, 去重后的字, 逐字标记)。
+def count_oov(vocab: dict, text: str, lang: str = None) -> tuple:
+    """返回 (缺口单位数, 缺口率, 去重后的问题字/词, 逐字标记)。
 
-    逐字标记：(下标, 字, 类型)，类型 drop = 词表里没有、整字被静默丢掉；
-    weak = 有词条但音素里有 tokens.txt 不认的符号，读音会残。
+    中文按汉字、英文按单词统计；逐字标记：(下标, 字, 类型)，类型 drop = 词表里没有、
+    整字/整词被静默丢掉；weak = 有词条但音素里有 tokens.txt 不认的符号，读音会残（仅中文）。
+    英文单词的每个字母都带上同一标记，界面按字符染色即可整词变红。
     """
+    lang = lang or vocab.get("lang") or "zh"
     chars = vocab.get("chars") or set()
     bad = vocab.get("bad") or set()
-    cjk_idx = [i for i, c in enumerate(text) if "\u4e00" <= c <= "\u9fff"]
-    if not cjk_idx or not chars:
-        return 0, 0.0, [], []
     marks = []
-    for i in cjk_idx:
-        c = text[i]
-        if c not in chars:
-            marks.append({"i": i, "ch": c, "kind": "drop"})
-        elif c in bad:
-            marks.append({"i": i, "ch": c, "kind": "weak"})
-    missing = sorted({m["ch"] for m in marks})
-    rate = len(marks) / len(cjk_idx)
-    return len(marks), rate, missing[:16], marks
+    total = 0
+    n_bad = 0
+    for i, c in enumerate(text):
+        if "\u4e00" <= c <= "\u9fff":
+            total += 1
+            if chars and c not in chars:
+                marks.append({"i": i, "ch": c, "kind": "drop"})
+                n_bad += 1
+            elif c in bad:
+                marks.append({"i": i, "ch": c, "kind": "weak"})
+                n_bad += 1
+    if lang in ("en", "mix"):
+        pool = vocab.get("words") or set()
+        if not pool:
+            pool = en_dict()
+        if pool:
+            for m in EN_WORD_RE.finditer(text):
+                w = m.group(0)
+                total += 1
+                if w.lower() not in pool:
+                    n_bad += 1
+                    for i in range(m.start(), m.end()):
+                        marks.append({"i": i, "ch": text[i], "kind": "drop", "word": w})
+    if total == 0 or n_bad == 0:
+        return 0, 0.0, [], []
+    marks.sort(key=lambda x: x["i"])
+    seen, missing = set(), []
+    for m in marks:
+        key = m.get("word") or m["ch"]
+        if key.lower() not in seen:
+            seen.add(key.lower())
+            missing.append(key)
+    rate = n_bad / total
+    return n_bad, rate, missing[:16], marks
 
 
 def gap_score(rate: float) -> tuple:
@@ -156,12 +222,23 @@ def is_quantized(name: str) -> bool:
 def bench_model(root: str, spec: dict, texts: list, threads: int = 4, repeats: int = 1,
                 progress=None, cancel: threading.Event = None) -> dict:
     """texts: [(标题, 文本)]；返回可直接入库的测评结果。"""
-    variant = spec["variants"][0]
+    variant = spec["variants"][0] if spec.get("variants") else ""
     err = engine.ensure_ready(root, spec)
     if err:
         return {"ok": False, "error": err}
-    tts = engine.get_tts(root, spec, variant, threads)
+    # 首选变体（通常是 int8）加载失败 / 没声音时，自动换同目录下一个变体再评
+    tts, last_err = None, ""
+    for v in spec.get("variants", []):
+        try:
+            cand = engine.get_tts(root, spec, v, threads)
+            tts, variant = cand, v
+            break
+        except Exception as e:
+            last_err = str(e)
+    if tts is None:
+        return {"ok": False, "error": last_err or "模型没有可用的 ONNX 变体"}
     vocab = load_vocab(root, spec)
+    lang = spec.get("lang") or vocab.get("lang") or "zh"
 
     rows = []
     for idx, (title, text) in enumerate(texts):
@@ -170,11 +247,16 @@ def bench_model(root: str, spec: dict, texts: list, threads: int = 4, repeats: i
         if progress:
             progress(idx, len(texts), title)
         t0 = time.time()
-        samples, sr = engine.synthesize(tts, text, 0, 1.0, None, cancel)
+        samples, sr = engine.synthesize(tts, text, 0, 1.0, None, cancel, lang=lang)
         total = time.time() - t0
+        if cancel is not None and cancel.is_set():
+            break
+        q = engine.synth_quality(samples, sr)
+        if q:
+            return {"ok": False, "error": f"{title}：{q}"}
         dur = len(samples) / sr if sr else 0
-        norm = engine.normalize_text(text)
-        oov_n, oov_rate, oov_chars, marks = count_oov(vocab, norm)
+        norm = engine.normalize_text(text, lang)
+        oov_n, oov_rate, oov_chars, marks = count_oov(vocab, norm, lang)
         gscore, grade = gap_score(oov_rate)
         rows.append({
             "title": title, "chars": len(norm), "dur": dur,
@@ -183,29 +265,35 @@ def bench_model(root: str, spec: dict, texts: list, threads: int = 4, repeats: i
             "oov": oov_n, "oov_rate": oov_rate, "oov_chars": oov_chars,
             "oov_marks": marks, "text": norm, "src": text,
             "gap_score": gscore, "grade": grade,
-            "trunc": truncation_risk(samples, sr, len(norm)),
+            "trunc": truncation_risk(samples, sr, len(norm) if lang == "zh" else len(norm) / 3.5),
         })
 
     # 首字延迟单独测一次：用最短的文本，记录首个音频块时间
+    if cancel is not None and cancel.is_set():
+        return {"ok": False, "cancelled": True, "error": "已取消"}
+    if not rows:
+        return {"ok": False, "error": "没有可测评的文本"}
     ttfa = 0.0
     if texts:
         short = min(texts, key=lambda x: len(x[1]))
         t0 = time.time()
         holder = {"t": None}
 
-        def cb2(samples, p):
+        def cb2(p):                       # engine.synthesize 的进度回调只接收一个进度参数
             if holder["t"] is None:
                 holder["t"] = time.time()
-            return 1
 
-        engine.synthesize(tts, short[1], 0, 1.0, None, cancel)
-        ttfa = (holder["t"] - t0) if holder["t"] else (time.time() - t0)
+        s_ttfa, sr_ttfa = engine.synthesize(tts, short[1], 0, 1.0, cb2, cancel, lang=lang)
+        if s_ttfa is None or len(s_ttfa) == 0:
+            ttfa = time.time() - t0
+        else:
+            ttfa = (holder["t"] - t0) if holder["t"] else (time.time() - t0)
 
     stability = 0.0
     if repeats >= 2 and texts:
         durs = []
         for _ in range(repeats):
-            s, sr = engine.synthesize(tts, texts[0][1], 0, 1.0, None, cancel)
+            s, sr = engine.synthesize(tts, texts[0][1], 0, 1.0, None, cancel, lang=lang)
             if sr:
                 durs.append(len(s) / sr)
         if len(durs) >= 2 and np.mean(durs) > 0:
@@ -228,7 +316,7 @@ def bench_model(root: str, spec: dict, texts: list, threads: int = 4, repeats: i
         "trunc": trunc_n, "stability": round(stability, 4),
         "mem_mb": round(peak_memory_mb(), 1), "threads": threads,
         "rows": rows, "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
-        "texts": len(rows),
+        "texts": len(rows), "lang": lang,
     }
     return result
 

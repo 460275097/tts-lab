@@ -1,10 +1,26 @@
-"""模型目录：GitHub 高星中文 TTS + 本软件可直连的 ONNX 模型。"""
+"""模型目录：GitHub 高星中文 TTS + 本软件可直连的 ONNX 模型（中文 / 英文 / 中英混合）。
+
+lang 字段：zh=中文（默认，不写即 zh）、en=英文、mix=中英混合。
+中文视图（试听台/模型档案/测评台/排行榜）只看 zh；英文与混合模型单独进「英文 / 混合」页签。
+"""
+
+LANG_LABEL = {"zh": "中文", "en": "英文", "mix": "中英混合"}
+
+
+def lang_of(entry: dict) -> str:
+    return entry.get("lang", "zh")
+
+
+def in_scope(entry: dict, scope: str) -> bool:
+    """scope: zh = 只看中文；enmix = 只看英文与中英混合"""
+    return lang_of(entry) == "zh" if scope == "zh" else lang_of(entry) != "zh"
+
 
 # deploy 取值：✅ 直接可跑 / ⚠️ 需转换或额外工作 / ❌ 不支持
 GITHUB = [
     {
-        "id": "gh-gpt-sovits", "name": "GPT-SoVITS", "repo": "RVC-Boss/GPT-SoVITS",
-        "stars": 64200, "positioning": "少样本音色克隆，中文社区最火",
+        "id": "gh-gpt-sovits", "name": "GPT-SoVITS", "repo": "bilibili/GPT-SoVITS",
+        "stars": 64668, "positioning": "少样本音色克隆，中文社区最火",
         "engine": "GPT + SoVITS", "backbone": "GPT 语言模型 + SoVITS（VITS 变体）",
         "size_text": "约 2.7 GB（整套预训练）", "size_mb": 2700,
         "sr": "32 kHz", "speakers": "克隆音色",
@@ -26,7 +42,7 @@ GITHUB = [
     },
     {
         "id": "gh-fish", "name": "Fish-Speech", "repo": "fishaudio/fish-speech",
-        "stars": 33870, "positioning": "零样本克隆，SOTA 级自然度",
+        "stars": 34221, "positioning": "零样本克隆，SOTA 级自然度",
         "engine": "LLM + 双码本声码器", "backbone": "LLM + firefly GAN",
         "size_text": "1.47 GB", "size_mb": 1466,
         "sr": "44.1 kHz", "speakers": "克隆音色",
@@ -37,7 +53,7 @@ GITHUB = [
     },
     {
         "id": "gh-index", "name": "IndexTTS", "repo": "index-tts/index-tts",
-        "stars": 25305, "positioning": "工业级零样本，中文韵律稳",
+        "stars": 25598, "positioning": "工业级零样本，中文韵律稳",
         "engine": "GPT + BigVGAN", "backbone": "GPT + BigVGAN 声码器",
         "size_text": "约 2 GB（仓库含判别器 3.6 GB）", "size_mb": 2000,
         "sr": "22.05 kHz", "speakers": "克隆音色",
@@ -48,7 +64,7 @@ GITHUB = [
     },
     {
         "id": "gh-cosyvoice", "name": "CosyVoice", "repo": "FunAudioLLM/CosyVoice",
-        "stars": 24509, "positioning": "多语言大模型，可流式",
+        "stars": 24786, "positioning": "多语言大模型，可流式",
         "engine": "LLM + flow matching", "backbone": "Qwen 式 LLM + CFM",
         "size_text": "约 2 GB（整仓 4.9 GB）", "size_mb": 2000,
         "sr": "24 kHz", "speakers": "克隆 + 预置音色",
@@ -59,7 +75,7 @@ GITHUB = [
     },
     {
         "id": "gh-sherpa", "name": "sherpa-onnx", "repo": "k2-fsa/sherpa-onnx",
-        "stars": 16236, "positioning": "ONNX 推理框架，本软件内核",
+        "stars": 16705, "positioning": "ONNX 推理框架，本软件内核",
         "engine": "VITS / Matcha / Kokoro / ZipVoice 运行时", "backbone": "C++ ONNX Runtime 封装",
         "size_text": "运行时约 30 MB", "size_mb": 30,
         "sr": "取决于模型", "speakers": "取决于模型",
@@ -70,7 +86,7 @@ GITHUB = [
     },
     {
         "id": "gh-f5", "name": "F5-TTS", "repo": "SWivid/F5-TTS",
-        "stars": 15664, "positioning": "流式、自然度高",
+        "stars": 15778, "positioning": "流式、自然度高",
         "engine": "Flow matching + DiT", "backbone": "DiT + flow matching",
         "size_text": "1.35 GB", "size_mb": 1349,
         "sr": "24 kHz", "speakers": "克隆音色",
@@ -81,7 +97,7 @@ GITHUB = [
     },
     {
         "id": "gh-paddle", "name": "PaddleSpeech", "repo": "PaddlePaddle/PaddleSpeech",
-        "stars": 12711, "positioning": "传统声学模型全流程，稳定",
+        "stars": 12703, "positioning": "传统声学模型全流程，稳定",
         "engine": "FastSpeech2 / VITS（Paddle）", "backbone": "PaddlePaddle",
         "size_text": "约 0.1–0.3 GB", "size_mb": 200,
         "sr": "16 kHz", "speakers": "多音色",
@@ -92,7 +108,7 @@ GITHUB = [
     },
     {
         "id": "gh-spark", "name": "Spark-TTS", "repo": "SparkAudio/Spark-TTS",
-        "stars": 10979, "positioning": "0.5B LLM-TTS，音质取向",
+        "stars": 10969, "positioning": "0.5B LLM-TTS，音质取向",
         "engine": "LLM + BiCodec", "backbone": "Qwen2.5-0.5B + BiCodec",
         "size_text": "约 2.7 GB", "size_mb": 2700,
         "sr": "24 kHz", "speakers": "可控音色",
@@ -102,8 +118,8 @@ GITHUB = [
         "license": "APACHE-2.0",
     },
     {
-        "id": "gh-kokoro", "name": "Kokoro-82M", "repo": "hexgrad/kokoro",
-        "stars": 10377, "positioning": "82M 轻量多语，中文可用",
+        "id": "gh-kokoro", "name": "Kokoro-82M", "repo": "hexgrad/kokoro", "lang": "en",
+        "stars": 10895, "positioning": "82M 轻量英文多语，英文自然度高",
         "engine": "StyleTTS2 蒸馏", "backbone": "StyleTTS2 + ISTFTNet（82M）",
         "size_text": "327 MB（int8 ONNX 约 80 MB）", "size_mb": 327,
         "sr": "24 kHz", "speakers": "多音色",
@@ -114,7 +130,7 @@ GITHUB = [
     },
     {
         "id": "gh-bertvits2", "name": "Bert-VITS2", "repo": "FishAudio/Bert-VITS2",
-        "stars": 8805, "positioning": "二次元/角色音色多",
+        "stars": 8802, "positioning": "二次元/角色音色多",
         "engine": "VITS2 + BERT", "backbone": "VITS2 + 中文 BERT",
         "size_text": "约 0.5 GB（含 BERT）", "size_mb": 500,
         "sr": "44.1 kHz", "speakers": "多角色",
@@ -125,7 +141,7 @@ GITHUB = [
     },
     {
         "id": "gh-emoti", "name": "EmotiVoice", "repo": "netease-youdao/EmotiVoice",
-        "stars": 8542, "positioning": "情感 + 多音色",
+        "stars": 8545, "positioning": "情感 + 多音色",
         "engine": "FastSpeech2 + 情感嵌入", "backbone": "FastSpeech2 + 情感编码器",
         "size_text": "约 1 GB", "size_mb": 1000,
         "sr": "16 kHz", "speakers": "多音色 + 情感",
@@ -135,8 +151,8 @@ GITHUB = [
         "license": "APACHE-2.0",
     },
     {
-        "id": "gh-melo", "name": "MeloTTS", "repo": "myshell-ai/MeloTTS",
-        "stars": 7728, "positioning": "轻量多语，中文质量不错",
+        "id": "gh-melo", "name": "MeloTTS", "repo": "myshell-ai/MeloTTS", "lang": "mix",
+        "stars": 7748, "positioning": "轻量中英混读，中文质量不错",
         "engine": "VITS（Melo 改造）", "backbone": "VITS + 多语 G2P",
         "size_text": "208 MB（中文单语）", "size_mb": 208,
         "sr": "44.1 kHz", "speakers": "单/多音色",
@@ -147,7 +163,7 @@ GITHUB = [
     },
     {
         "id": "gh-mega", "name": "MegaTTS3", "repo": "bytedance/MegaTTS3",
-        "stars": 6115, "positioning": "字节开源，音质取向",
+        "stars": 6112, "positioning": "字节开源，音质取向",
         "engine": "DiT + 声码器", "backbone": "Diffusion Transformer",
         "size_text": "约 1.5 GB", "size_mb": 1500,
         "sr": "24 kHz", "speakers": "克隆音色",
@@ -155,6 +171,140 @@ GITHUB = [
         "deploy": {"exe": "✅", "apk": "❌", "web": "⚠️"},
         "deploy_note": "仅服务端可行",
         "license": "APACHE-2.0",
+    },
+    # ---- 英文 / 中英混合 GitHub 工程 ----
+    {
+        "id": "gh-coqui", "name": "Coqui TTS", "repo": "coqui-ai/TTS", "lang": "en",
+        "stars": 46344, "positioning": "英文本地 TTS 全家桶，XTTS v2 可克隆",
+        "engine": "VITS / XTTS / Tacotron2", "backbone": "PyTorch（VITS、XTTS 等）",
+        "size_text": "约 0.1–1.8 GB（XTTS v2 约 1.8 GB）", "size_mb": 1800,
+        "sr": "22.05 / 24 kHz", "speakers": "多音色（XTTS 可克隆）",
+        "shortcoming": "Python 依赖重；XTTS 权重为 CPML 非商用许可",
+        "deploy": {"exe": "✅", "apk": "⚠️", "web": "⚠️"},
+        "deploy_note": "VITS 可导出 ONNX；XTTS 基本只能桌面/服务端",
+        "license": "MPL-2.0",
+    },
+    {
+        "id": "gh-piper", "name": "Piper（rhasspy）", "repo": "rhasspy/piper", "lang": "en",
+        "stars": 11349, "positioning": "树莓派可跑的英文本地 TTS，ONNX 直出",
+        "engine": "VITS（Piper）", "backbone": "VITS（ONNX 导出）",
+        "size_text": "单音色 60–80 MB", "size_mb": 80,
+        "sr": "16 / 22.05 kHz", "speakers": "单/多（按音色包）",
+        "shortcoming": "韵律平、情感弱；仓库已归档（继任 OHF-Voice/piper1-gpl）",
+        "deploy": {"exe": "✅", "apk": "✅", "web": "✅"},
+        "deploy_note": "官方 ONNX，社区有 AAR / WASM；本软件直接吃它的 ONNX",
+        "license": "MIT",
+    },
+    {
+        "id": "gh-piper1", "name": "Piper1-GPL", "repo": "OHF-Voice/piper1-gpl", "lang": "en",
+        "stars": 6680, "positioning": "Piper 官方继任版，持续更新",
+        "engine": "VITS（Piper）", "backbone": "VITS（ONNX 导出）",
+        "size_text": "单音色 60–80 MB", "size_mb": 80,
+        "sr": "16 / 22.05 kHz", "speakers": "单/多（按音色包）",
+        "shortcoming": "GPL-3.0，商用分发需开源或另行授权",
+        "deploy": {"exe": "✅", "apk": "✅", "web": "✅"},
+        "deploy_note": "ONNX 权重本身可三端跑，许可看 GPL-3.0",
+        "license": "GPL-3.0",
+    },
+    {
+        "id": "gh-styletts2", "name": "StyleTTS 2", "repo": "yl4579/StyleTTS2", "lang": "en",
+        "stars": 6395, "positioning": "英文自然度取向，Kokoro 的底座",
+        "engine": "StyleTTS2", "backbone": "StyleTTS2 + ISTFTNet",
+        "size_text": "约 0.4–0.6 GB", "size_mb": 500,
+        "sr": "24 kHz", "speakers": "单/多（数据集不同）",
+        "shortcoming": "PyTorch 训练代码；推理需自己导 ONNX，依赖多",
+        "deploy": {"exe": "✅", "apk": "⚠️", "web": "⚠️"},
+        "deploy_note": "Kokoro 即其蒸馏版，要三端直接下 Kokoro ONNX",
+        "license": "MIT",
+    },
+    {
+        "id": "gh-vits", "name": "VITS（原版）", "repo": "jaywalnut310/vits", "lang": "en",
+        "stars": 7895, "positioning": "VITS 原版代码，Piper/Melo 的源头",
+        "engine": "VITS", "backbone": "VITS（PyTorch 原版）",
+        "size_text": "LJSpeech 约 150 MB", "size_mb": 150,
+        "sr": "22.05 kHz", "speakers": "单",
+        "shortcoming": "只有训练/推理脚本，没有现成 ONNX 与手机方案",
+        "deploy": {"exe": "⚠️", "apk": "⚠️", "web": "⚠️"},
+        "deploy_note": "需自行导出 ONNX 后才能进本软件",
+        "license": "MIT",
+    },
+    # ---- 2026-12 补充：英文 / 多语种高星新项目（仅档案与调研榜，非 ONNX 直跑）----
+    {
+        "id": "gh-chatterbox", "name": "Chatterbox（多语）", "repo": "resemble-ai/chatterbox", "lang": "mix",
+        "stars": 28936, "positioning": "Resemble AI 开源，23 语种含中文，MIT 里最均衡的英文克隆",
+        "engine": "Llama 骨干 TTS + S3Gen", "backbone": "0.5B Llama + 声码器（Turbo 350M）",
+        "size_text": "约 1 GB（Multilingual 0.5B）", "size_mb": 1000,
+        "sr": "24 kHz", "speakers": "克隆 + 预置",
+        "shortcoming": "每段输出带 PerTh 隐写水印；CPU 慢；中文不是母语级",
+        "deploy": {"exe": "✅", "apk": "❌", "web": "⚠️"},
+        "deploy_note": "PyTorch 推理，CPU 可跑但慢；输出含隐形水印",
+        "license": "MIT",
+    },
+    {
+        "id": "gh-kitten", "name": "KittenTTS", "repo": "KittenML/KittenTTS", "lang": "en",
+        "stars": 17310, "positioning": "超轻量英文 ONNX，CPU 即跑，8 个音色",
+        "engine": "轻量 VITS 系 ONNX", "backbone": "15M～80M ONNX（Mini/ Nano）",
+        "size_text": "约 25～80 MB（ONNX）", "size_mb": 79,
+        "sr": "24 kHz", "speakers": "8",
+        "shortcoming": "只支持英文；音质上限不如大模型；中文要换别家",
+        "deploy": {"exe": "✅", "apk": "✅", "web": "✅"},
+        "deploy_note": "官方直接发 ONNX，CPU / 手机 / 网页都能跑",
+        "license": "Apache-2.0",
+    },
+    {
+        "id": "gh-vibevoice", "name": "VibeVoice", "repo": "microsoft/VibeVoice", "lang": "mix",
+        "stars": 57870, "positioning": "微软开源，长语音 + 多人对话，中英双语",
+        "engine": "LLM + 扩散声学", "backbone": "Qwen2.5 0.5B/1.5B/7B 系",
+        "size_text": "1.5B 约 5.4 GB", "size_mb": 5400,
+        "sr": "24 kHz", "speakers": "多说话人 / 克隆",
+        "shortcoming": "体积大、必须显卡；1.5B 主要英文，中文用 7B；不适合 CPU 本机试听",
+        "deploy": {"exe": "⚠️", "apk": "❌", "web": "❌"},
+        "deploy_note": "PyTorch + GPU，只能在自己机器或服务端部署",
+        "license": "MIT",
+    },
+    {
+        "id": "gh-voxcpm", "name": "VoxCPM2", "repo": "OpenBMB/VoxCPM", "lang": "mix",
+        "stars": 44290, "positioning": "清华/OpenBMB 无分词器端到端 TTS，30 语种 + 9 方言，48 kHz",
+        "engine": "扩散自回归（MiniCPM-4）", "backbone": "2B（VoxCPM1.5 为 0.6B）",
+        "size_text": "2B 约 5 GB（1.5 版约 1.6 GB）", "size_mb": 5000,
+        "sr": "48 kHz", "speakers": "音色设计 + 克隆",
+        "shortcoming": "需 8 GB 显存；CPU 很慢；参数大",
+        "deploy": {"exe": "⚠️", "apk": "❌", "web": "❌"},
+        "deploy_note": "官方要求 CUDA 12 + PyTorch 2.5",
+        "license": "Apache-2.0",
+    },
+    {
+        "id": "gh-qwen3tts", "name": "Qwen3-TTS", "repo": "QwenLM/Qwen3-TTS", "lang": "mix",
+        "stars": 15193, "positioning": "阿里通义开源，10 语种含中英，流式首包低延迟，0.6B/1.7B",
+        "engine": "多码本离散 LM + 自研 tokenizer", "backbone": "Qwen3-TTS 0.6B / 1.7B",
+        "size_text": "0.6B 约 1.5 GB，1.7B 约 4 GB", "size_mb": 1500,
+        "sr": "24 kHz", "speakers": "预置音色 + 克隆 + 音色设计",
+        "shortcoming": "需要 GPU 才跑得动；发布时间短，社区 ONNX 方案少",
+        "deploy": {"exe": "⚠️", "apk": "❌", "web": "❌"},
+        "deploy_note": "PyTorch / vLLM 推理，暂无官方 ONNX 小包",
+        "license": "Apache-2.0",
+    },
+    {
+        "id": "gh-dia", "name": "Dia", "repo": "nari-labs/dia", "lang": "en",
+        "stars": 19447, "positioning": "Nari Labs 对话式英文 TTS，一次生成两人对话 + 情绪/笑声标签",
+        "engine": "自回归音频 token 模型", "backbone": "1.6B Transformer",
+        "size_text": "约 3.4 GB", "size_mb": 3400,
+        "sr": "44.1 kHz", "speakers": "对话多角色",
+        "shortcoming": "只英文；显存 ≥10 GB；长文本不稳",
+        "deploy": {"exe": "⚠️", "apk": "❌", "web": "❌"},
+        "deploy_note": "需 GPU",
+        "license": "Apache-2.0",
+    },
+    {
+        "id": "gh-orpheus", "name": "Orpheus-TTS", "repo": "canopyai/Orpheus-TTS", "lang": "en",
+        "stars": 6439, "positioning": "英文拟人化朗读，带情绪标签，流式低延迟",
+        "engine": "Llama 3B 骨干 + SNAC 声码", "backbone": "Llama-3.2-3B",
+        "size_text": "约 3 GB（3B）", "size_mb": 3000,
+        "sr": "24 kHz", "speakers": "预置 + 克隆",
+        "shortcoming": "只英文；3B 模型 CPU 跑不动",
+        "deploy": {"exe": "⚠️", "apk": "❌", "web": "❌"},
+        "deploy_note": "GPU 推理为主",
+        "license": "Apache-2.0",
     },
 ]
 
@@ -196,14 +346,190 @@ HF = [
      "engine": "VITS", "backbone": "VITS 174 说话人", "size_text": "344 MB（int8 仅 40 MB）", "size_mb": 344,
      "sr": "16 kHz", "speakers": "174", "rtf4": None,
      "shortcoming": "音频为录音棚语料，聊天语气生硬", "license": "APACHE-2.0"},
-    {"id": "hf-kokoro", "name": "Kokoro 多语种量化", "repo": "csukuangfj/kokoro-multi-lang-v1_0",
+    {"id": "hf-kokoro", "name": "Kokoro 多语种量化", "repo": "csukuangfj/kokoro-multi-lang-v1_0", "lang": "mix",
      "engine": "Kokoro", "backbone": "StyleTTS2 蒸馏 82M", "size_text": "401 MB", "size_mb": 401,
-     "sr": "24 kHz", "speakers": "多语种", "rtf4": None,
-     "shortcoming": "体积大，网页加载吃亏；中文多音字错读率偏高", "license": "未声明"},
-    {"id": "hf-melo", "name": "Melo 中英混读", "repo": "csukuangfj/vits-melo-tts-zh_en",
+     "sr": "24 kHz", "speakers": "多语种（英/中音色包）", "rtf4": None,
+     "shortcoming": "体积大，网页加载吃亏；中文多音字错读率偏高", "license": "APACHE-2.0"},
+    {"id": "hf-melo", "name": "Melo 中英混读", "repo": "csukuangfj/vits-melo-tts-zh_en", "lang": "mix",
      "engine": "VITS", "backbone": "VITS（Melo 导出）", "size_text": "245 MB（int8 53 MB）", "size_mb": 244.8,
      "sr": "44.1 kHz", "speakers": "1", "rtf4": None,
-     "shortcoming": "中文情感平；高采样率但细节一般", "license": "未声明"},
+     "shortcoming": "中文情感平；高采样率但细节一般", "license": "MIT"},
+    # ---- 英文 ONNX（Piper / Matcha / Melo）----
+    {"id": "hf-en-amy", "name": "Piper 英文 amy（low 女声）", "repo": "csukuangfj/vits-piper-en_US-amy-low",
+     "lang": "en", "engine": "VITS/Piper", "backbone": "VITS（Piper 导出）",
+     "size_text": "81 MB（含 espeak-ng-data 18 MB）", "size_mb": 81.1,
+     "sr": "16 kHz", "speakers": "1", "rtf4": None,
+     "shortcoming": "low 档音质偏薄；16 kHz 上限", "license": "未声明"},
+    {"id": "hf-en-lessac", "name": "Piper 英文 lessac（medium 女声）", "repo": "csukuangfj/vits-piper-en_US-lessac-medium",
+     "lang": "en", "engine": "VITS/Piper", "backbone": "VITS（Piper 导出）",
+     "size_text": "81 MB（含 espeak-ng-data 18 MB）", "size_mb": 81.2,
+     "sr": "22.05 kHz", "speakers": "1", "rtf4": None,
+     "shortcoming": "播音腔；lessac 数据集有独立许可，商用需查", "license": "未声明"},
+    {"id": "hf-en-ryan", "name": "Piper 英文 ryan（low 男声）", "repo": "csukuangfj/vits-piper-en_US-ryan-low",
+     "lang": "en", "engine": "VITS/Piper", "backbone": "VITS（Piper 导出）",
+     "size_text": "81 MB（含 espeak-ng-data 18 MB）", "size_mb": 81.1,
+     "sr": "16 kHz", "speakers": "1", "rtf4": None,
+     "shortcoming": "CC BY-NC-SA 4.0，不可商用；16 kHz 上限", "license": "CC-BY-NC-SA-4.0"},
+    {"id": "hf-en-alba", "name": "Piper 英文 alba（medium 英音女声）", "repo": "csukuangfj/vits-piper-en_GB-alba-medium",
+     "lang": "en", "engine": "VITS/Piper", "backbone": "VITS（Piper 导出）",
+     "size_text": "81 MB（含 espeak-ng-data 18 MB）", "size_mb": 81.2,
+     "sr": "22.05 kHz", "speakers": "1", "rtf4": None,
+     "shortcoming": "英式口音偏重；语速偏慢", "license": "CC-BY-4.0"},
+    {"id": "hf-en-libritts", "name": "Piper 英文 libritts（904 音色）", "repo": "csukuangfj/vits-piper-en_US-libritts_r-medium",
+     "lang": "en", "engine": "VITS/Piper", "backbone": "VITS（Piper 导出）",
+     "size_text": "97 MB（含 espeak-ng-data 18 MB）", "size_mb": 96.6,
+     "sr": "22.05 kHz", "speakers": "904", "rtf4": None,
+     "shortcoming": "音色多但质量参差；中英混读要换模型", "license": "CC-BY-4.0"},
+    {"id": "hf-en-matcha", "name": "Matcha 英文 ljspeech（蒸馏）", "repo": "csukuangfj/matcha-icefall-en_US-ljspeech",
+     "lang": "en", "engine": "Matcha", "backbone": "Matcha（flow matching + 声码器）",
+     "size_text": "92 MB + 声码器 54 MB（与中文 Matcha 共用）", "size_mb": 92.2,
+     "sr": "22.05 kHz", "speakers": "1", "rtf4": None,
+     "shortcoming": "必须外挂声码器；英文韵律偏朗读腔", "license": "未声明"},
+    {"id": "hf-en-melo", "name": "Melo 英文（5 女声）", "repo": "csukuangfj/vits-melo-tts-en",
+     "lang": "en", "engine": "VITS", "backbone": "VITS（Melo 导出）",
+     "size_text": "175 MB（含 lexicon.txt）", "size_mb": 175.4,
+     "sr": "44.1 kHz", "speakers": "5", "rtf4": None,
+     "shortcoming": "体积偏大；中文要换 zh_en 版", "license": "MIT"},
+    # ---- v1.4.3 新增：逐个下载 + 真实合成验证过能出声的英文 ONNX（Inflect / Piper / Coqui）----
+    {"id": "hf-en-inflect-nano", "name": "Inflect Nano v2（3.96M 超轻英文）", "repo": "csukuangfj/vits-inflect-en-nano-v2",
+     "lang": "en", "engine": "VITS/Piper", "backbone": "VITS（Inflect 3.96M 蒸馏）",
+     "size_text": "16 MB + 词典 4 MB", "size_mb": 16.2,
+     "sr": "24 kHz", "speakers": "1", "rtf4": 0.13,
+     "shortcoming": "固定男声、仅英文；Nano 音色偏薄，生僻词/缩写偶尔读错", "license": "APACHE-2.0"},
+    {"id": "hf-en-inflect-micro", "name": "Inflect Micro v2（9.36M 英文）", "repo": "csukuangfj/vits-inflect-en-micro-v2",
+     "lang": "en", "engine": "VITS/Piper", "backbone": "VITS（Inflect 9.36M 蒸馏）",
+     "size_text": "38 MB + 词典 4 MB", "size_mb": 37.8,
+     "sr": "24 kHz", "speakers": "1", "rtf4": 0.34,
+     "shortcoming": "固定男声、仅英文；情感平，数字/缩写偶有读错", "license": "APACHE-2.0"},
+    {"id": "hf-en-amy-medium", "name": "Piper 英文 amy（medium 女声）", "repo": "csukuangfj/vits-piper-en_US-amy-medium",
+     "lang": "en", "engine": "VITS/Piper", "backbone": "VITS（Piper 导出）",
+     "size_text": "63 MB（跳过 espeak）", "size_mb": 63.2,
+     "sr": "22.05 kHz", "speakers": "1", "rtf4": 0.12,
+     "shortcoming": "比 amy-low 慢约 3~5 倍；女声偏播报腔", "license": "未声明"},
+    {"id": "hf-en-ryan-medium", "name": "Piper 英文 ryan（medium 男声）", "repo": "csukuangfj/vits-piper-en_US-ryan-medium",
+     "lang": "en", "engine": "VITS/Piper", "backbone": "VITS（Piper 导出）",
+     "size_text": "63 MB（跳过 espeak）", "size_mb": 63.2,
+     "sr": "22.05 kHz", "speakers": "1", "rtf4": 0.11,
+     "shortcoming": "ryan 系列为 CC BY-NC-SA 非商用条款；情绪平", "license": "未声明"},
+    {"id": "hf-en-lessac-high", "name": "Piper 英文 lessac（high 女声）", "repo": "csukuangfj/vits-piper-en_US-lessac-high",
+     "lang": "en", "engine": "VITS/Piper", "backbone": "VITS（Piper 导出，high 档）",
+     "size_text": "114 MB（跳过 espeak）", "size_mb": 113.9,
+     "sr": "22.05 kHz", "speakers": "1", "rtf4": 0.84,
+     "shortcoming": "high 档 CPU 占用明显更高；lessac 数据集有独立许可，商用需查", "license": "未声明"},
+    {"id": "hf-en-danny-low", "name": "Piper 英文 danny（low 男声）", "repo": "csukuangfj/vits-piper-en_US-danny-low",
+     "lang": "en", "engine": "VITS/Piper", "backbone": "VITS（Piper 导出，low 档）",
+     "size_text": "63 MB（跳过 espeak）", "size_mb": 63.1,
+     "sr": "16 kHz", "speakers": "1", "rtf4": 0.10,
+     "shortcoming": "low 档音质偏薄；16 kHz 上限，低沉男声", "license": "未声明"},
+    {"id": "hf-en-kathleen-low", "name": "Piper 英文 kathleen（low 女声）", "repo": "csukuangfj/vits-piper-en_US-kathleen-low",
+     "lang": "en", "engine": "VITS/Piper", "backbone": "VITS（Piper 导出，low 档）",
+     "size_text": "63 MB（跳过 espeak）", "size_mb": 63.1,
+     "sr": "16 kHz", "speakers": "1", "rtf4": 0.10,
+     "shortcoming": "low 档女声偏轻、底气弱；16 kHz 上限", "license": "未声明"},
+    {"id": "hf-en-hfc-female", "name": "Piper 英文 hfc_female（medium 女声）", "repo": "csukuangfj/vits-piper-en_US-hfc_female-medium",
+     "lang": "en", "engine": "VITS/Piper", "backbone": "VITS（Piper 导出）",
+     "size_text": "63 MB（跳过 espeak）", "size_mb": 63.2,
+     "sr": "22.05 kHz", "speakers": "1", "rtf4": 0.14,
+     "shortcoming": "女声偏冷、语气平；情感少", "license": "未声明"},
+    {"id": "hf-en-glados", "name": "Piper 英文 glados（GLaDOS 音色 high）", "repo": "csukuangfj/vits-piper-en_US-glados-high",
+     "lang": "en", "engine": "VITS/Piper", "backbone": "VITS（Piper 导出，high 档）",
+     "size_text": "114 MB（跳过 espeak）", "size_mb": 113.6,
+     "sr": "22.05 kHz", "speakers": "1", "rtf4": 0.94,
+     "shortcoming": "机械感女声，只适合玩梗/角色配音；high 档首字延迟约 3 秒", "license": "未声明"},
+    {"id": "hf-en-ljspeech-high", "name": "Piper 英文 ljspeech（high 女声）", "repo": "csukuangfj/vits-piper-en_US-ljspeech-high",
+     "lang": "en", "engine": "VITS/Piper", "backbone": "VITS（Piper 导出，high 档）",
+     "size_text": "114 MB（跳过 espeak）", "size_mb": 114.2,
+     "sr": "22.05 kHz", "speakers": "1", "rtf4": 0.82,
+     "shortcoming": "单人朗读腔女声；high 档比 medium 慢，语气平", "license": "未声明"},
+    {"id": "hf-en-alan", "name": "Piper 英文 alan（英音 medium 男声）", "repo": "csukuangfj/vits-piper-en_GB-alan-medium",
+     "lang": "en", "engine": "VITS/Piper", "backbone": "VITS（Piper 导出）",
+     "size_text": "63 MB（跳过 espeak）", "size_mb": 63.2,
+     "sr": "22.05 kHz", "speakers": "1", "rtf4": 0.14,
+     "shortcoming": "英式口音偏重；语气平", "license": "未声明"},
+    {"id": "hf-en-jenny", "name": "Piper 英文 jenny_dioco（英音 medium 女声）", "repo": "csukuangfj/vits-piper-en_GB-jenny_dioco-medium",
+     "lang": "en", "engine": "VITS/Piper", "backbone": "VITS（Piper 导出）",
+     "size_text": "63 MB（跳过 espeak）", "size_mb": 63.2,
+     "sr": "22.05 kHz", "speakers": "1", "rtf4": 0.15,
+     "shortcoming": "英式女声，语速略慢；情感少", "license": "未声明"},
+    {"id": "hf-en-cori", "name": "Piper 英文 cori（英音 high 女声）", "repo": "csukuangfj/vits-piper-en_GB-cori-high",
+     "lang": "en", "engine": "VITS/Piper", "backbone": "VITS（Piper 导出，high 档）",
+     "size_text": "114 MB（跳过 espeak）", "size_mb": 114.2,
+     "sr": "22.05 kHz", "speakers": "1", "rtf4": 0.93,
+     "shortcoming": "high 档首字延迟约 4 秒；英式口音", "license": "未声明"},
+    {"id": "hf-en-vctk", "name": "Piper 英文 vctk（109 音色 英音）", "repo": "csukuangfj/vits-piper-en_GB-vctk-medium",
+     "lang": "en", "engine": "VITS/Piper", "backbone": "VITS（Piper 导出，109 说话人）",
+     "size_text": "77 MB（跳过 espeak）", "size_mb": 77.0,
+     "sr": "22.05 kHz", "speakers": "109", "rtf4": 0.17,
+     "shortcoming": "音色质量参差；英式口音；中英混读要换模型", "license": "CC-BY-4.0"},
+    {"id": "hf-en-arctic", "name": "Piper 英文 arctic（18 音色）", "repo": "csukuangfj/vits-piper-en_US-arctic-medium",
+     "lang": "en", "engine": "VITS/Piper", "backbone": "VITS（Piper 导出，18 说话人）",
+     "size_text": "77 MB（跳过 espeak）", "size_mb": 76.8,
+     "sr": "22.05 kHz", "speakers": "18", "rtf4": 0.14,
+     "shortcoming": "部分音色平淡、带研究语料朗读腔", "license": "未声明"},
+    {"id": "hf-en-coqui-ljspeech", "name": "Coqui VITS 英文 ljspeech（女声）", "repo": "csukuangfj/vits-coqui-en-ljspeech",
+     "lang": "en", "engine": "VITS/Piper", "backbone": "VITS（Coqui 导出）",
+     "size_text": "114 MB（跳过 espeak）", "size_mb": 114.4,
+     "sr": "22.05 kHz", "speakers": "1", "rtf4": 0.84,
+     "shortcoming": "首字延迟约 8 秒（首句加载慢）；经典女声情感平；导出仓库未声明许可", "license": "未声明"},
+    {"id": "hf-en-coqui-vctk", "name": "Coqui VITS 英文 vctk（109 音色）", "repo": "csukuangfj/vits-coqui-en-vctk",
+     "lang": "en", "engine": "VITS/Piper", "backbone": "VITS（Coqui 导出，109 说话人）",
+     "size_text": "122 MB（跳过 espeak）", "size_mb": 121.5,
+     "sr": "22.05 kHz", "speakers": "109", "rtf4": 0.85,
+     "shortcoming": "首字延迟约 5 秒；多说话人质量参差；VCTK 语料 CC-BY；导出仓库未声明许可", "license": "未声明"},
+    # ---- v1.4.3 新增：中英混合 ----
+    {"id": "hf-mix-matcha-zhen", "name": "Matcha 中英混读（16k 蒸馏）", "repo": "csukuangfj/matcha-icefall-zh-en",
+     "lang": "mix", "engine": "Matcha", "backbone": "Matcha（flow matching + 16k 声码器）",
+     "size_text": "77 MB + 声码器 54 MB", "size_mb": 77.4,
+     "sr": "16 kHz", "speakers": "1", "rtf4": 0.12,
+     "shortcoming": "英文词表小，AI/TTS 等英文词会被跳过；16 kHz，需 16 kHz 声码器", "license": "未声明"},
+    {"id": "hf-mix-kokoro-v11-int8", "name": "Kokoro v1.1 int8 多语种（103 音色）", "repo": "csukuangfj/kokoro-int8-multi-lang-v1_1",
+     "lang": "mix", "engine": "Kokoro", "backbone": "StyleTTS2 蒸馏 82M（int8 量化）",
+     "size_text": "197 MB（int8+音色包）", "size_mb": 197.2,
+     "sr": "24 kHz", "speakers": "103", "rtf4": 3.23,
+     "shortcoming": "CPU 很慢（RTF 约 3.2，首字约 8 秒）；科技缩写（TTS 等）会丢；中文多音字偶错", "license": "APACHE-2.0"},
+    # ---- v1.5.0 新增：A 档纯 ONNX（Kitten / Supertonic / Pocket / MeloTTS ONNX，sherpa-onnx 直接装配）----
+    {"id": "hf-en-kitten-nano-int8", "name": "KittenTTS Nano 0.8 int8（8 音色）", "repo": "csukuangfj2/kitten-nano-en-v0_8-int8",
+     "lang": "en", "engine": "KittenTTS", "backbone": "KittenTTS Nano 15M（int8 量化）",
+     "size_text": "28 MB（模型 24 + 音色 3）", "size_mb": 27.7,
+     "sr": "24 kHz", "speakers": "8", "rtf4": 0.63,
+     "shortcoming": "只读英文；超轻量档音质上限一般，长句韵律平；首次试听自动释放内置英文词典", "license": "APACHE-2.0",
+     "positioning": "A 档纯 ONNX 新结构：体积最小的英文神经网络 TTS 之一，CPU 近实时，8 音色"},
+    {"id": "hf-en-kitten-micro", "name": "KittenTTS Micro 0.8（8 音色）", "repo": "csukuangfj2/kitten-micro-en-v0_8",
+     "lang": "en", "engine": "KittenTTS", "backbone": "KittenTTS Micro 40M 级",
+     "size_text": "45 MB（模型 41 + 音色 3）", "size_mb": 44.7,
+     "sr": "24 kHz", "speakers": "8", "rtf4": 0.65,
+     "shortcoming": "只读英文；情感少、朗读腔；仍需内置英文词典音素化", "license": "APACHE-2.0",
+     "positioning": "KittenTTS 中档：比 Nano 自然一点，体积仍只有 40 MB 级"},
+    {"id": "hf-en-kitten-mini", "name": "KittenTTS Mini 0.8（8 音色）", "repo": "csukuangfj2/kitten-mini-en-v0_8",
+     "lang": "en", "engine": "KittenTTS", "backbone": "KittenTTS Mini 80M 级",
+     "size_text": "82 MB（模型 78 + 音色 3）", "size_mb": 81.6,
+     "sr": "24 kHz", "speakers": "8", "rtf4": 1.33,
+     "shortcoming": "只读英文；Kitten 系列里最大一档，CPU 比 Nano 慢", "license": "APACHE-2.0",
+     "positioning": "KittenTTS 音质档：80M 级，仍是纯 CPU 可跑的轻量 ONNX"},
+    {"id": "hf-en-supertonic-int8", "name": "Supertonic v1.6 int8（10 音色）", "repo": "csukuangfj2/sherpa-onnx-supertonic-tts-int8-2026-03-06",
+     "lang": "en", "engine": "Supertonic", "backbone": "Supertonic 流匹配蒸馏（int8 多文件）",
+     "size_text": "96 MB（6 个 int8 ONNX + voice.bin）", "size_mb": 96.4,
+     "sr": "44.1 kHz", "speakers": "10", "rtf4": 0.14,
+     "shortcoming": "英文 / 多语（非中文母语）；6 个分片 ONNX 必须整目录齐全；音色由 voice.bin 提供", "license": "MIT",
+     "positioning": "A 档纯 ONNX 新结构：44.1 kHz、10 音色，CPU 很快；MIT 可商用"},
+    {"id": "hf-en-supertonic3-int8", "name": "Supertonic 3 int8（10 音色）", "repo": "csukuangfj2/sherpa-onnx-supertonic-3-tts-int8-2026-05-11",
+     "lang": "en", "engine": "Supertonic", "backbone": "Supertonic 3 流匹配蒸馏（int8 多文件）",
+     "size_text": "145 MB（6 个 int8 ONNX + voice.bin）", "size_mb": 145.3,
+     "sr": "44.1 kHz", "speakers": "10", "rtf4": 0.34,
+     "shortcoming": "英文 / 多语（非中文母语）；新版本体积比 v1.6 大 48 MB；必须整目录齐全", "license": "MIT",
+     "positioning": "Supertonic 新版：自然度比 v1.6 更好，CPU 仍快，MIT 可商用"},
+    {"id": "hf-en-pocket-int8", "name": "Pocket TTS int8（克隆，内置参考音）", "repo": "csukuangfj2/sherpa-onnx-pocket-tts-int8-2026-01-26",
+     "lang": "en", "engine": "Pocket TTS", "backbone": "Pocket TTS 流式声学模型（int8）",
+     "size_text": "198 MB（5 个 ONNX + vocab/token 配置）", "size_mb": 198.3,
+     "sr": "24 kHz", "speakers": "克隆（内置 1 段参考音）", "rtf4": 0.7,
+     "shortcoming": "克隆式：需要参考音频和对应文字（软件已内置）；只读英文；不同参考音色效果差异大", "license": "CC-BY-4.0",
+     "positioning": "A 档纯 ONNX 新结构：10 万星级别的口袋克隆 TTS，本软件内置参考音，下载完直接听"},
+    {"id": "hf-mix-melo-onnx-zh", "name": "MeloTTS 中文 ONNX（中英混读）", "repo": "MiaoMint/MeloTTS-ONNX#onnx_exports/zh",
+     "lang": "mix", "engine": "VITS（Melo 导出）", "backbone": "MeloTTS VITS（中文，BERT 置零导出 ONNX）",
+     "size_text": "177 MB（模型 170 + 词典 7）", "size_mb": 177.4,
+     "sr": "44.1 kHz", "speakers": "1", "rtf4": 0.83,
+     "shortcoming": "导出时 BERT 特征置零，语气比原版略平；单音色女声；CPU 约 0.9×实时", "license": "MIT",
+     "positioning": "MeloTTS 官方中文的 sherpa-onnx ONNX 导出，中英混读、MIT 可商用；只下载 zh 子目录约 170 MB"},
 ]
 
 ALL = GITHUB + HF
@@ -211,10 +537,34 @@ ALL = GITHUB + HF
 
 def hf_url(repo: str, mirror: bool = True) -> str:
     host = "hf-mirror.com" if mirror else "huggingface.co"
-    return f"https://{host}/{repo}"
+    r, sub = (repo.split("#", 1) + [""])[:2] if "#" in repo else (repo, "")
+    return f"https://{host}/{r}" + (f"/tree/main/{sub}" if sub else "")
 
 
 def repo_url(entry: dict) -> str:
     if entry["id"].startswith("gh-"):
         return f"https://github.com/{entry['repo']}"
     return hf_url(entry["repo"])
+
+
+def url_for_repo(repo: str) -> str:
+    """按「作者/仓库名」找可点开的仓库页面：GitHub 工程进 github.com，ONNX 权重进 hf-mirror.com。"""
+    for e in ALL:
+        if e["repo"] == repo:
+            return repo_url(e)
+    return hf_url(repo)
+
+
+def short_url(url: str, max_len: int = 34) -> str:
+    """给表格列显示的短网址：去掉 https://；太长时保留「域名/…/仓库名末尾」，总长不超过 max_len。"""
+    s = (url or "").replace("https://", "").replace("http://", "").rstrip("/")
+    if len(s) <= max_len:
+        return s
+    host, _, path = s.partition("/")
+    if "/tree/" in path:
+        path = path.split("/tree/")[0]
+    tail = path.split("/")[-1] if path else ""
+    room = max(4, max_len - len(host) - 4)          # 减去 "host/…/" 4 个字符
+    if tail and len(tail) > room:
+        tail = tail[:max(1, room - 1)] + "…"
+    return f"{host}/…/{tail}" if tail else s[:max_len]

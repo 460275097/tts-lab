@@ -29,6 +29,28 @@ LEVELS = {
 
 # 每个仓库的具体环境清单
 ENV = {
+    # ---- v1.5.0 新增：A 档纯 ONNX 新结构（Kitten / Supertonic / Pocket / MeloTTS ONNX）----
+    "hf-en-kitten-nano-int8": dict(level="builtin", runtime="软件内置 sherpa-onnx 2.0.2（Kitten 结构）",
+                                   deps="无（首次试听自动释放 exe 内置英文词典）", vram="0", disk="28 MB",
+                                   note="24 kHz、8 音色，int8 量化；A 档纯 ONNX"),
+    "hf-en-kitten-micro": dict(level="builtin", runtime="软件内置 sherpa-onnx 2.0.2（Kitten 结构）",
+                               deps="无（自动释放 exe 内置英文词典）", vram="0", disk="45 MB",
+                               note="24 kHz、8 音色；Kitten 中档"),
+    "hf-en-kitten-mini": dict(level="builtin", runtime="软件内置 sherpa-onnx 2.0.2（Kitten 结构）",
+                              deps="无（自动释放 exe 内置英文词典）", vram="0", disk="82 MB",
+                              note="24 kHz、8 音色；Kitten 最大档"),
+    "hf-en-supertonic-int8": dict(level="builtin", runtime="软件内置 sherpa-onnx 2.0.2（Supertonic 结构）",
+                                  deps="无（6 个 ONNX 分片 + voice.bin 模型自带）", vram="0", disk="96 MB",
+                                  note="44.1 kHz、10 音色；英文/多语，CPU 很快"),
+    "hf-en-supertonic3-int8": dict(level="builtin", runtime="软件内置 sherpa-onnx 2.0.2（Supertonic 结构）",
+                                   deps="无（6 个 ONNX 分片 + voice.bin 模型自带）", vram="0", disk="145 MB",
+                                   note="44.1 kHz、10 音色；Supertonic 3 新版"),
+    "hf-en-pocket-int8": dict(level="builtin", runtime="软件内置 sherpa-onnx 2.0.2（Pocket 结构）",
+                              deps="无（软件内置参考音 app/assets/refs/pocket_en_ref.wav）", vram="0", disk="198 MB",
+                              note="24 kHz，克隆式：自动带内置参考音；只读英文"),
+    "hf-mix-melo-onnx-zh": dict(level="builtin", runtime="软件内置 sherpa-onnx 2.0.2（VITS/Melo 导出）",
+                                deps="无（仓库自带 lexicon.txt + tokens.txt）", vram="0", disk="177 MB",
+                                note="44.1 kHz，中文 + 英文混读；只下 zh 子目录"),
     # ---- GitHub 工程 ----
     "gh-gpt-sovits": dict(level="gpu", runtime="Python 3.10 + PyTorch 2.x + CUDA 12",
                           deps="torch、torchaudio、ffmpeg、funasr、numpy<2",
@@ -85,31 +107,141 @@ ENV = {
     "hf-fanchen": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无",
                        vram="0", disk="138 MB", note="187 个说话人，音色质量参差"),
     "hf-theresa": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无",
-                       vram="0", disk="139 MB", note="单音色，语速偏慢"),
+                       vram="0", disk="145 MB", note="单音色，语速偏慢"),
     "hf-eula": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无",
-                    vram="0", disk="139 MB", note="播音腔重"),
+                    vram="0", disk="145 MB", note="播音腔重"),
     "hf-zhll": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无",
                     vram="0", disk="136 MB", note="16 kHz 上限"),
     "hf-aishell3": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无",
                         vram="0", disk="344 MB（int8 40 MB）", note="174 说话人，录音棚语料"),
-    "hf-kokoro": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无",
-                      vram="0", disk="401 MB", note="多语种，中文多音字错读偏多"),
-    "hf-melo": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无",
+    "hf-kokoro": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（模型自带 espeak-ng-data）",
+                      vram="0", disk="401 MB", note="英文 / 中文多语种，中文多音字错读偏多"),
+    "hf-melo": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（模型自带 lexicon.txt）",
                     vram="0", disk="245 MB（int8 53 MB）", note="44.1 kHz，中英混读"),
+    # ---- 英文 ONNX ----
+    "hf-en-amy": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（自带 espeak-ng-data，缺了自动用 exe 内置）",
+                      vram="0", disk="81 MB", note="16 kHz，英文 low 档女声"),
+    "hf-en-lessac": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（自带 espeak-ng-data）",
+                         vram="0", disk="81 MB", note="22.05 kHz，英文 medium 女声"),
+    "hf-en-ryan": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（自带 espeak-ng-data）",
+                       vram="0", disk="81 MB", note="16 kHz，英文 low 档男声，非商用"),
+    "hf-en-alba": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（自带 espeak-ng-data）",
+                       vram="0", disk="81 MB", note="22.05 kHz，英式女声"),
+    "hf-en-libritts": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（自带 espeak-ng-data）",
+                           vram="0", disk="97 MB", note="22.05 kHz，904 说话人"),
+    "hf-en-matcha": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（声码器自动补齐，与中文 Matcha 共用）",
+                         vram="0", disk="92 MB + 声码器 54 MB", note="英文 LJSpeech 单人女声"),
+    "hf-en-melo": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（模型自带 lexicon.txt）",
+                       vram="0", disk="175 MB", note="44.1 kHz，英文 5 女声"),
+    # ---- 英文 ONNX（v1.4.3 新增：全部真实下载并合成验证过能出声）----
+    "hf-en-inflect-nano": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（首次试听自动释放内置英文词典）",
+                               vram="0", disk="16 MB", note="Inflect 3.96M 蒸馏，24 kHz 男声，Apache-2.0"),
+    "hf-en-inflect-micro": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（首次试听自动释放内置英文词典）",
+                                vram="0", disk="38 MB", note="Inflect 9.36M 蒸馏，24 kHz 男声，Apache-2.0"),
+    "hf-en-amy-medium": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（自带 espeak-ng-data，缺了自动用 exe 内置）",
+                             vram="0", disk="63 MB", note="22.05 kHz，amy medium 女声"),
+    "hf-en-ryan-medium": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（自带 espeak-ng-data）",
+                              vram="0", disk="63 MB", note="22.05 kHz，ryan medium 男声（非商用条款）"),
+    "hf-en-lessac-high": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（自带 espeak-ng-data）",
+                              vram="0", disk="114 MB", note="22.05 kHz，lessac high 女声"),
+    "hf-en-danny-low": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（自带 espeak-ng-data）",
+                            vram="0", disk="63 MB", note="16 kHz，danny low 男声"),
+    "hf-en-kathleen-low": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（自带 espeak-ng-data）",
+                               vram="0", disk="63 MB", note="16 kHz，kathleen low 女声"),
+    "hf-en-hfc-female": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（自带 espeak-ng-data）",
+                             vram="0", disk="63 MB", note="22.05 kHz，hfc_female medium 女声"),
+    "hf-en-glados": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（自带 espeak-ng-data）",
+                         vram="0", disk="114 MB", note="22.05 kHz，GLaDOS 机械女声，high 档偏慢"),
+    "hf-en-ljspeech-high": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（自带 espeak-ng-data）",
+                                vram="0", disk="114 MB", note="22.05 kHz，LJSpeech high 女声"),
+    "hf-en-alan": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（自带 espeak-ng-data）",
+                       vram="0", disk="63 MB", note="22.05 kHz，英音男声"),
+    "hf-en-jenny": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（自带 espeak-ng-data）",
+                        vram="0", disk="63 MB", note="22.05 kHz，英音女声"),
+    "hf-en-cori": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（自带 espeak-ng-data）",
+                       vram="0", disk="114 MB", note="22.05 kHz，英音 high 女声，偏慢"),
+    "hf-en-vctk": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（自带 espeak-ng-data）",
+                       vram="0", disk="82 MB", note="22.05 kHz，109 个英式说话人"),
+    "hf-en-arctic": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（自带 espeak-ng-data）",
+                         vram="0", disk="82 MB", note="22.05 kHz，18 个说话人"),
+    "hf-en-coqui-ljspeech": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（自带 espeak-ng-data）",
+                                 vram="0", disk="114 MB", note="22.05 kHz，Coqui VITS 单人女声"),
+    "hf-en-coqui-vctk": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（自带 espeak-ng-data）",
+                             vram="0", disk="122 MB", note="22.05 kHz，109 个说话人"),
+    "hf-mix-matcha-zhen": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（自动下载 16 kHz 声码器 54 MB）",
+                               vram="0", disk="131 MB", note="中英混读，16 kHz；英文词表小，部分英文词会丢"),
+    "hf-mix-kokoro-v11-int8": dict(level="builtin", runtime="软件内置 sherpa-onnx", deps="无（模型自带 espeak-ng-data 与词典）",
+                                   vram="0", disk="197 MB", note="103 音色，24 kHz，int8；CPU 偏慢"),
+    # ---- 英文 GitHub 工程 ----
+    "gh-coqui": dict(level="export", runtime="Python 3.9–3.11 + PyTorch 2.x（或 pip 包 TTS）",
+                     deps="torch、torchaudio、transformers、coqpit", vram="0（CPU 可跑；XTTS 建议 ≥4 GB）",
+                     disk="0.1–1.8 GB", note="VITS 可导 ONNX 进本软件；XTTS 权重非商用"),
+    "gh-piper": dict(level="builtin", runtime="C++ 单文件可执行 / Python piper-tts（本软件直接吃其 ONNX）",
+                     deps="无（ONNX 版只需 onnxruntime）", vram="0", disk="60–80 MB", note="树莓派 4 也能实时"),
+    "gh-piper1": dict(level="builtin", runtime="pip install piper-tts（Python 3.9+）或下 ONNX 直跑",
+                      deps="onnxruntime、espeak-ng-data（权重自带）", vram="0", disk="60–80 MB",
+                      note="GPL-3.0，商用前看许可"),
+    "gh-styletts2": dict(level="export", runtime="Python 3.10 + PyTorch 2.x",
+                         deps="torch、transformers、munch、torchaudio", vram="≥2 GB（推理）", disk="0.5 GB",
+                         note="要导 ONNX；三端直接用 Kokoro 更省事"),
+    "gh-vits": dict(level="export", runtime="Python 3.8+ + PyTorch 1.13+",
+                    deps="torch、torchaudio、librosa、matplotlib", vram="≥4 GB（训练）", disk="0.2 GB",
+                    note="原版研究代码，无现成 ONNX"),
+    # ---- 2026-12 补充：英文 / 多语种新项目 ----
+    "gh-chatterbox": dict(level="gpu", runtime="Python 3.10+ + PyTorch 2.x（CPU/MPS 可跑但慢）",
+                          deps="torch、torchaudio、transformers、s3tokenizer、resemble-perth",
+                          vram="≥6 GB（推荐）", disk="约 1–3 GB", note="输出带 PerTh 隐形水印；英文/多语克隆"),
+    "gh-kitten": dict(level="export", runtime="Python 3.10+ + onnxruntime（官方直接发 ONNX）",
+                      deps="onnxruntime、phonemizer / misaki（英文音素化）", vram="0", disk="25–80 MB",
+                      note="只英文；包格式与本软件现有装配不同，需适配后才能直跑"),
+    "gh-vibevoice": dict(level="gpu", runtime="Python 3.10+ + PyTorch + CUDA 12",
+                         deps="torch、transformers、diffusers、flash-attn（可选）", vram="≥16 GB（1.5B 可 8 GB 起）",
+                         disk="5.4 GB 起", note="长音频/多人播客，CPU 基本不可用"),
+    "gh-voxcpm": dict(level="gpu", runtime="Python 3.10+ + PyTorch 2.5 + CUDA 12",
+                      deps="torch、transformers、MiniCPM-4、vllm（可选流式）", vram="≈8 GB", disk="约 5 GB",
+                      note="30 语种 + 9 中文方言，48 kHz"),
+    "gh-qwen3tts": dict(level="gpu", runtime="Python 3.10+ + PyTorch + CUDA（或 vLLM）",
+                        deps="torch、transformers、qwen3-tts 相关包", vram="≥8 GB", disk="1.5–4 GB",
+                        note="0.6B / 1.7B，10 语种，流式低延迟"),
+    "gh-dia": dict(level="gpu", runtime="Python 3.10+ + PyTorch + CUDA",
+                   deps="torch、transformers、soundfile", vram="≥10 GB", disk="3.4 GB",
+                   note="英文双人对话，带情绪/笑声标签"),
+    "gh-orpheus": dict(level="gpu", runtime="Python 3.10+ + PyTorch + CUDA",
+                       deps="torch、transformers（Llama-3.2-3B）、snac", vram="≥8 GB", disk="3 GB",
+                       note="英文拟人朗读，情绪标签"),
 }
 
 DEFAULT = dict(level="export", runtime="需自行确认", deps="需自行确认", vram="—", disk="—", note="")
 
 
-def of(entry_id: str) -> dict:
-    info = dict(DEFAULT)
-    info.update(ENV.get(entry_id, {}))
+def _finish(info: dict) -> dict:
     lv = LEVELS.get(info["level"], LEVELS["export"])
     info["label"] = lv["label"]
     info["short"] = lv["short"]
     info["color"] = lv["color"]
     info["level_desc"] = lv["desc"]
     return info
+
+
+def of(entry_id: str) -> dict:
+    info = dict(DEFAULT)
+    info.update(ENV.get(entry_id, {}))
+    return _finish(info)
+
+
+GENERIC_ONNX = dict(level="builtin", runtime="软件内置 sherpa-onnx（已验证含 ONNX 权重）", deps="无",
+                    vram="0", disk="—", note="不在内置档案里的模型：能识别出 ONNX 权重即开箱即用")
+
+
+def of_runtime(entry_id: str, has_onnx: bool = False) -> dict:
+    """模型环境判定：档案里有就按档案；没有但已识别出 ONNX 权重的，一律算「开箱即用」。"""
+    if entry_id and entry_id in ENV:
+        return of(entry_id)
+    if has_onnx:
+        info = dict(DEFAULT)
+        info.update(GENERIC_ONNX)
+        return _finish(info)
+    return of(entry_id or "")
 
 
 def badge(entry_id: str) -> str:

@@ -59,20 +59,37 @@ def score_row(bench: dict, elo_value: float, elo_span: float) -> float:
     return round(val * 100, 1)
 
 
-def build_rows(results: dict, downloaded_names=None, only_github=False):
-    """合并目录 + 测评结果，输出排行榜行。"""
+def build_rows(results: dict, downloaded_names=None, only_github=False, scope="zh"):
+    """合并目录 + 测评结果，输出排行榜行。
+
+    scope="zh"（默认）只看中文模型；scope="enmix" 只看英文与中英混合模型；scope="all" 全部。
+    """
     elo = load_elo().get("ratings", {})
     elo_max = max(elo.values(), default=1500.0)
     elo_span = max(elo_max - 1400.0, 1.0)
     rows = []
+    used = set()
+    try:
+        from .downloader import dir_from_repo as _dir_from_repo
+    except Exception:
+        _dir_from_repo = None
     for entry in catalog.ALL:
+        if scope != "all" and not catalog.in_scope(entry, scope):
+            continue
         is_gh = entry["id"].startswith("gh-")
         if only_github and not is_gh:
             continue
         bench = {}
-        for key in (entry["name"], entry["repo"], entry["repo"].split("/")[-1]):
+        keys = [entry["name"], entry["repo"], entry["repo"].split("#")[0].split("/")[-1]]
+        if _dir_from_repo is not None:
+            try:
+                keys.append(_dir_from_repo(entry["repo"]))
+            except Exception:
+                pass
+        for key in keys:
             if key in results and results[key].get("ok"):
                 bench = results[key]
+                used.add(key)
                 break
         lic = license.classify(entry.get("license", ""))
         row = {
@@ -96,15 +113,66 @@ def build_rows(results: dict, downloaded_names=None, only_github=False):
             "license": lic, "bench": bench if bench.get("ok") else None,
             "elo": _elo_of(elo, entry),
             "is_github": is_gh,
+            "lang": catalog.lang_of(entry),
+            "lang_label": catalog.LANG_LABEL.get(catalog.lang_of(entry), "中文"),
         }
         row["score"] = score_row(row["bench"], row["elo"] or 1500.0, elo_span) if row["bench"] else None
         rows.append(row)
+
+    # 不在内置档案里、但已下载并跑过测评的模型（用户自己粘贴的仓库）：按实测结果补进榜里，避免「测了却不上榜」
+    if not only_github:
+        try:
+            from . import downloader as _dl
+        except Exception:
+            _dl = None
+        for key, res in (results or {}).items():
+            if key in used or not isinstance(res, dict) or not res.get("ok"):
+                continue
+            lang = res.get("lang") or "zh"
+            if scope == "zh" and lang != "zh":
+                continue
+            if scope == "enmix" and lang == "zh":
+                continue
+            repo = ""
+            if _dl is not None:
+                try:
+                    cands = _dl.guess_repo(key)
+                    repo = cands[0] if cands else ""
+                except Exception:
+                    repo = ""
+            repo = repo or key
+            url = catalog.url_for_repo(repo) if "/" in repo else ""
+            envinfo = envs.of_runtime(key, True)
+            lic = license.classify(res.get("license") or "")
+            size_mb = res.get("size_mb") or 0
+            name = res.get("model") or key
+            pseudo = {"name": key, "repo": repo}
+            row = {
+                "name": name, "repo": repo, "url": url,
+                "env": envinfo, "env_label": envinfo["label"],
+                "engine": res.get("engine", ""), "backbone": "下载后自动识别的 ONNX 模型（非内置档案）",
+                "sr": f"{res.get('sample_rate', '—')} Hz", "speakers": f"{res.get('speakers', 1) or 1}",
+                "size": f"{size_mb:.1f} MB" if size_mb else "—", "size_mb": size_mb,
+                "rtf": res.get("rtf_avg"), "ttfa": res.get("ttfa_ms"), "oov": res.get("oov_rate"),
+                "oov_score": res.get("oov_score"), "gap_words": res.get("oov_words"),
+                "params": res.get("params_m"), "stars": 0,
+                "short": "不在内置档案里的自选模型；分数为本机实测结果。",
+                "positioning": "用户自选模型（粘贴仓库下载）· 按实测数据上榜",
+                "deploy": {"exe": "✅", "apk": "⚠️", "web": "⚠️"},
+                "deploy_note": "EXE 已实测可跑；APK/WEB 取决于模型类型与 sherpa-onnx 官方运行时支持",
+                "license": lic, "bench": res, "elo": _elo_of(elo, pseudo),
+                "is_github": False, "lang": lang,
+                "lang_label": catalog.LANG_LABEL.get(lang, "中文"),
+            }
+            row["score"] = score_row(row["bench"], row["elo"] or 1500.0, elo_span)
+            rows.append(row)
+
     rows.sort(key=lambda r: (-(r["score"] or -1), -r["stars"]))
     return rows
 
 
 def _elo_of(ratings: dict, entry: dict):
-    for key in (entry["name"], entry["repo"], entry["repo"].split("/")[-1]):
+    for key in (entry["name"], entry["repo"], entry["repo"].split("#")[0].split("/")[-1]):
         if key in ratings:
             return ratings[key]
     return None
@@ -208,6 +276,7 @@ def export_html(path: str, rows: list, title="中文朗读模型评测报告"):
         body.append(
             "<tr>"
             f"<td>{i}</td><td><b>{cell(r['name'])}</b><div class='repo'>{cell(r['repo'])}</div></td>"
+            f"<td>{cell(r.get('lang_label', ''))}</td>"
             f"<td>{cell(r['engine'])}</td><td>{cell(r['backbone'])}</td>"
             f"<td>{cell(r['sr'])}</td><td>{cell(r['speakers'])}</td><td>{cell(r['size'])}</td>"
             f"<td>{rtf_txt}</td><td>{param_txt}</td>"
@@ -233,7 +302,7 @@ td{{padding:7px 6px;border-top:1px solid #eee;vertical-align:top}}
 <h1>{html.escape(title)}</h1>
 <div class="sub">生成时间 {time.strftime('%Y-%m-%d %H:%M')}　｜　RTF = 合成耗时/音频时长，越小越快；综合分 = 速度25% + 准确25% + 稳定15% + 轻量15% + 盲听Elo20%</div>
 <table><thead><tr>
-<th>#</th><th>模型 / 仓库</th><th>引擎</th><th>底座</th><th>采样率</th><th>音色</th><th>体积</th>
+<th>#</th><th>模型 / 仓库</th><th>语言</th><th>引擎</th><th>底座</th><th>采样率</th><th>音色</th><th>体积</th>
 <th>RTF(4线程)</th><th>参数量(M)</th><th>三端</th><th>商用</th><th>综合分</th><th>短板 / 定位</th>
 </tr></thead><tbody>{''.join(body)}</tbody></table>
 <div class="note">说明：参数量由 ONNX 字节数估算（int8≈字节数，fp32≈字节数/4），仅供参考；许可证以仓库 LICENSE 原文为准；

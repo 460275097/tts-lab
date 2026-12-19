@@ -29,6 +29,17 @@ def selftest(argv):
     if err:
         _print("NOT READY:", err)
         return 2
+    if spec["type"] == "zipvoice":
+        # ZipVoice 克隆需要「参考音频 + 对应文字」：命令行第 4/5 个参数可指定；不指定则用内置参考音
+        try:
+            from app import clone
+            if len(argv) > 3 and os.path.exists(argv[3]):
+                engine.set_clone_ref({"id": "cli", "path": os.path.abspath(argv[3]),
+                                      "text": argv[4] if len(argv) > 4 else ""})
+            else:
+                clone.ensure_builtin()
+        except Exception as e:  # noqa: BLE001
+            _print("clone ref warn:", e)
     tts = engine.get_tts(root, spec, spec["variants"][0], 2)
     _print("sample_rate:", tts.sample_rate, "speakers:", tts.num_speakers)
     import time
