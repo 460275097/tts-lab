@@ -45,17 +45,20 @@ def main():
             errs.append(name)
 
     try:
-        # 1) 页签数量与第 7 页签
-        chk("页签数=7", len(app.nb.tabs()) == 7, len(app.nb.tabs()))
+        # 1) 页签数量与第 7 / 8 页签
+        chk("页签数=8", len(app.nb.tabs()) == 8, len(app.nb.tabs()))
         chk("第7页签标题含克隆", "克隆" in app.nb.tab(app.nb.tabs()[6], "text"), app.nb.tab(app.nb.tabs()[6], "text"))
+        chk("第8页签标题含情绪", "情绪" in app.nb.tab(app.nb.tabs()[7], "text"), app.nb.tab(app.nb.tabs()[7], "text"))
         chk("克隆子页签=5", len(app.clone_nb.tabs()) == 5, [app.clone_nb.tab(t, "text").strip() for t in app.clone_nb.tabs()])
 
-        # 2) 参考音库：内置 4 段
+        # 2) 参考音库：内置 16 段（4 普通 + 12 情绪参考音，v1.7.0）
         refs = clone.list_refs()
         bi = [r for r in refs if r.get("builtin")]
-        chk("内置参考音=4", len(bi) == 4, [(r["id"], r["duration"]) for r in bi])
+        chk("内置参考音=16", len(bi) == 16, len(bi))
         chk("内置含中英男女", {r["id"] for r in bi} >= {"builtin-zh-female", "builtin-zh-male", "builtin-en-female", "builtin-en-male"},
             [r["id"] for r in bi])
+        chk("内置含 12 段情绪参考音", len([r for r in bi if r.get("emotion")]) == 12,
+            [r["id"] for r in bi if r.get("emotion")])
         chk("内置时长 2-15s", all(clone.MIN_SEC <= float(r["duration"]) <= clone.MAX_SEC for r in bi),
             [(r["id"], round(float(r["duration"]), 2)) for r in bi])
         chk("参考音库表格=内置数", len(app.tree_refs.get_children()) == len(refs), len(app.tree_refs.get_children()))

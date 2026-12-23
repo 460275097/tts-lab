@@ -13,7 +13,7 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 
 import numpy as np
 
-from . import (bench, catalog, clone, clone_catalog, clone_rank, config, detect, downloader, en_research,
+from . import (bench, catalog, clone, clone_catalog, clone_rank, config, detect, downloader, emotion, en_research,
                engine, envs, license, mirrors, player, presets, ranking, texts)
 
 BG = "#f6f7fb"
@@ -102,7 +102,9 @@ class App(tk.Tk):
                   getattr(self, "btn_repair_top", None),
                   getattr(self, "btn_clone_test", None), getattr(self, "btn_clone_dl", None),
                   getattr(self, "btn_clone_bench", None), getattr(self, "btn_clone_bench2", None),
-                  getattr(self, "btn_clone_import", None), getattr(self, "btn_clone_record", None)):
+                  getattr(self, "btn_clone_import", None), getattr(self, "btn_clone_record", None),
+                  getattr(self, "btn_emo_test", None), getattr(self, "btn_emo_cur", None),
+                  getattr(self, "btn_emo_ab", None)):
             if b is None:
                 continue
             try:
@@ -306,6 +308,11 @@ class App(tk.Tk):
         tab7 = ttk.Frame(self.nb)
         self.nb.add(tab7, text="  🎙 克隆 / 声音复刻  ")
         self._build_clone(tab7)
+
+        # v1.7.0 第 8 个页签：情绪 / 台词（A 档，独立隔离：自己的脚本、模型选择、文本库、结果记录）
+        tab8 = ttk.Frame(self.nb)
+        self.nb.add(tab8, text="  🎭 情绪 / 台词  ")
+        self._build_emotion(tab8)
 
         bar = ttk.Frame(self)
         bar.pack(fill="x", side="bottom")
@@ -837,7 +844,8 @@ class App(tk.Tk):
             pass
         # v1.6.0：已下载 / 已内置标识 + 克隆页签同步刷新
         for fn in (self._refresh_preset_status, self._refresh_catalog_status,
-                   self._refresh_clone_models, self._refresh_clone_catalog, self._refresh_clone_rank):
+                   self._refresh_clone_models, self._refresh_clone_catalog, self._refresh_clone_rank,
+                   self._refresh_emo_models):
             try:
                 fn()
             except Exception:
@@ -1254,7 +1262,7 @@ class App(tk.Tk):
                     self.status(f"界面处理消息（{k}）出错，已记入运行日志", "#b91c1c")
                     if k in ("result", "task_err", "synth_done", "load_err", "repair_done",
                              "clone_result", "clone_task_err", "clone_done", "clone_dl_done", "clone_dl_err",
-                             "clone_bench_done"):
+                             "clone_bench_done", "emo_result", "emo_task_err", "emo_done"):
                         try:
                             self._set_busy(False)
                         except Exception:
@@ -1475,7 +1483,7 @@ class App(tk.Tk):
             messagebox.showinfo(
                 "下载完成",
                 f"{display} 已下载完成（✅已下载）。\n\n已自动选到「克隆试听」：\n"
-                "· 参考音：内置 4 段可直接用，也可导入 WAV / MP3 / FLAC 或现场录音；\n"
+                "· 参考音：内置 16 段可直接用（含 12 段中英情绪参考音），也可导入 WAV / MP3 / FLAC 或现场录音；\n"
                 "· ZipVoice 需要参考文本与参考音逐字对应；Pocket TTS 不需要文本；\n"
                 "· 选好克隆文本后点「▶ 试听克隆（当前模型 + 当前参考音）」。")
         elif kind == "clone_dl_err":
@@ -1568,6 +1576,60 @@ class App(tk.Tk):
                     return
                 self.status(f"克隆实测失败：{err}", "#b91c1c")
                 messagebox.showerror("克隆实测失败", str(err))
+        # ---- v1.7.0 情绪 / 台词页签消息 ----
+        elif kind == "emo_status":
+            self.status(msg[1], ACCENT)
+            try:
+                self.emo_status_lbl.configure(text=msg[1])
+            except Exception:
+                pass
+        elif kind == "emo_result":
+            self._add_emo_result(msg[1])
+        elif kind == "emo_task_err":
+            self._emo_errs = getattr(self, "_emo_errs", [])
+            self._emo_errs.append(msg[1])
+            self.status(msg[1], "#b91c1c")
+            try:
+                self.emo_status_lbl.configure(text=msg[1][:90])
+            except Exception:
+                pass
+        elif kind == "emo_done":
+            cancelled = self.cancel_evt.is_set()
+            self._set_busy(False)
+            items = msg[1] or []
+            self.progress.configure(value=100 if items else 0)
+            errs = getattr(self, "_emo_errs", [])
+            self._emo_errs = []
+            if cancelled:
+                self.status("已停止" + (f"（已完成 {len(items)} 条，未自动播放）" if items else ""), "#6b7280")
+                try:
+                    self.emo_status_lbl.configure(text="已停止")
+                except Exception:
+                    pass
+                return
+            if items:
+                first = items[0]
+                self.status(f"情绪合成完成（{len(items)} 条）：{first['dur']:.1f} 秒，RTF {first['rtf']:.2f}，开始播放",
+                            "#15803d")
+                try:
+                    self.emo_status_lbl.configure(
+                        text=f"完成 {len(items)} 条：{first['dur']:.1f}s · RTF {first['rtf']:.2f} · {first['title']}")
+                except Exception:
+                    pass
+                self._start_playlist(items)
+            else:
+                self.status("情绪合成没有生成音频" if not errs else errs[0], "#b45309")
+                try:
+                    self.emo_status_lbl.configure(text="未生成音频")
+                except Exception:
+                    pass
+                if errs:
+                    messagebox.showerror(
+                        "情绪试听失败",
+                        "\n\n".join(errs[:3]) +
+                        "\n\n排查顺序：① 换一个已下载的模型再试；② 点顶部「修复模型文件」补齐缺失文件；"
+                        "③ 若选的是 ZipVoice，到「参考音库」确认参考文本与音频逐字对应；"
+                        "④ 点顶部「声卡自检」确认能出声；⑤ 点「查看运行日志」把日志发给作者。")
 
     # ---------------- 结果与播放 ----------------
     def _add_result(self, item):
@@ -2653,7 +2715,7 @@ class App(tk.Tk):
             "     · Supertonic / Supertonic 3：sherpa-onnx-supertonic-*-int8-*（44.1 kHz、10 音色，6 个 ONNX 分片 + voice.bin）；",
             "     · Pocket TTS：sherpa-onnx-pocket-tts-int8-*（24 kHz 克隆式，软件内置一段参考音，下载完直接听）；",
             "     · ZipVoice（克隆 / 声音复刻 · v1.6.0 新增）：sherpa-onnx-zipvoice-*-zh-en-emilia（24 kHz 中英双语零样本克隆，",
-            "       只读英文参考音不够—— ZipVoice 必须同时给「参考音频 wav + 这段音频的逐字文本」；软件内置 4 段中英文参考音，",
+            "       只读英文参考音不够—— ZipVoice 必须同时给「参考音频 wav + 这段音频的逐字文本」；软件内置 16 段中英文参考音（含 12 段情绪参考音），",
             "       首次使用自动补下载 vocos_24khz.onnx（约 52 MB 声码器）与 lexicon-en-us.txt（约 6 MB 英文词典））；",
             "  3）有音素词典：仓库自带 lexicon*.txt 的直接用；英文 Piper / Coqui / Inflect / Kitten 不带词典的，",
             "     软件用内置 CMU 英文词典（压缩约 0.86 MB，随 exe 携带）首次试听时自动释放到模型目录。",
@@ -2664,6 +2726,11 @@ class App(tk.Tk):
             f"（试听台左栏推荐：中文 {pre_zh} 个、英文 {pre_en} 个、中英混合 {pre_mix} 个；档案见「模型档案」页环境要求=开箱即用的行）。",
             f"克隆类（v1.6.0 新增第 7 页签「克隆 / 声音复刻」，与中文/英文/混合完全隔离）：可下载试听 {len(clone_catalog.DOWNLOADABLE)} 档"
             f"（ZipVoice 4 档：中文 / 中英混合克隆；Pocket TTS 2 档：英文克隆），仅档案·听不了 {len(clone_catalog.ARCHIVE_ONLY)} 条。",
+            "情绪 / 台词（v1.7.0 新增第 8 页签「🎭 情绪 / 台词」，独立隔离）：先把文本逐句分析成情绪脚本（9 种情绪 / 强度 / 重读 / 语速 / 音高，可逐句改）；",
+            "  · 当前 sherpa-onnx 模型没有原生情绪参数 → 用「近似效果」（语速、移调、重读词单独慢读加重、句间停顿、响度），界面明确标「近似效果，不是原生情绪」；",
+            "  · 原生支持情绪 / 重读的模型（当前只做对照与标记预览，需独立引擎包，仍未内置）：KittenTTS 2（[joyful] <laugh> (((重读)))）、"
+            "IndexTTS2/2.5（emo_vector / emo_alpha / emo_text / duration_factor）、CosyVoice（instruct）、Qwen3-TTS（自然语言指令）、fish-speech（括号标记）；",
+            "  · 参考音库内置 16 段（4 段普通 + 12 段中英情绪参考音），ZipVoice 可直接用情绪参考音表达情绪。",
             "语言范围：中文模型读中文；英文模型读英文（数字自动转英文读法）；Melo / Kokoro / Matcha zh-en / ZipVoice 可中英混读。",
             "体积范围：约 16 MB（Inflect nano）～ 430 MB（Kokoro 多语种 fp32）；A 档新结构 28 MB（Kitten Nano）～ 198 MB（Pocket）。",
             "",
@@ -2837,7 +2904,7 @@ class App(tk.Tk):
         ttk.Label(head, text="克隆 / 声音复刻：ZipVoice（中英混合克隆） · Pocket TTS（英文克隆）——独立目录、独立榜单、独立文本库",
                   style="Title.TLabel").pack(side="left")
         ttk.Label(tab, text="克隆模型必须有参考音频 wav；ZipVoice 还必须同时有「这段音频的逐字文本」，缺一不可。"
-                            "软件内置 4 段参考音（中文女声 / 中文男声 / 英文女声 / 英文男声，用软件自己的模型合成），"
+                            "软件内置 16 段参考音（4 段普通中英男女声 + 12 段中英情绪参考音，用软件自己的模型合成），"
                             "可导入 WAV / MP3 / FLAC 或现场录音替换；参考音建议 3–10 秒（2–15 秒可用，最长录 15 秒）。"
                             "标识：[克隆·混合] 紫色 = 中英混读，[克隆·英] 蓝色 = 只读英文；✅已下载 = 本地已下载完成。",
                   style="Muted.TLabel", wraplength=1250).pack(anchor="w", padx=12)
@@ -3890,7 +3957,7 @@ class App(tk.Tk):
 
     # ---------- 参考音库 ----------
     def _build_clone_refs(self, p):
-        ttk.Label(p, text="参考音库：内置 4 段（中文女声 / 中文男声 / 英文女声 / 英文男声，用软件自己的模型合成，✅内置）+ 自己导入或现场录制的参考音。"
+        ttk.Label(p, text="参考音库：内置 16 段（4 段普通中英男女声 + 12 段情绪参考音：中/英各 平静·开心·生气·悲伤·惊讶·温柔，用软件自己的模型合成，✅内置）+ 自己导入或现场录制的参考音。"
                           "要求：wav / mp3 / flac / ogg（m4a 需系统装有 ffmpeg）；单声道自动转换；建议 3–10 秒、2–15 秒可用，超过 20 秒自动截到 15 秒；"
                           "ZipVoice 必须把下面「参考文本」填成与音频逐字对应的文字；Pocket TTS 不需要文本。",
                   style="Muted.TLabel", wraplength=1250).pack(anchor="w", padx=8, pady=(6, 2))
@@ -4502,6 +4569,752 @@ class App(tk.Tk):
             w.writerow([item["time"], item["model"], item["title"], f"{item['dur']:.2f}",
                         f"{item['gen']:.2f}", f"{item['rtf']:.2f}", score, note, item["path"]])
         self.status(f"已记录评分：{item['model']} → {score} 分", "#15803d")
+
+
+# ================= v1.7.0 第 8 页签：情绪 / 台词（A 档，完全独立） =================
+    EMO_TEXTS = [
+        ("中文·惊喜", "太好了！我们终于赶上了。"),
+        ("中文·生气", "你这样做真的太过分了！请你立刻停止，不要再找任何借口！"),
+        ("中文·悲伤", "对不起，我来晚了。有些话还没来得及说，你就已经离开了。"),
+        ("中文·温柔", "晚安，亲爱的。别怕，我就在这里陪着你，好好休息吧。"),
+        ("中文·紧张", "快躲起来！是他要来了！千万不能出声！"),
+        ("中文·沉思", "也许，这就是命运吧。很多年以后，我才明白那天的意义。"),
+        ("English·gentle", "Good night, my dear. Don't worry, I am right here with you."),
+        ("English·excited", "We finally made it! I can't believe we actually won the championship!"),
+    ]
+
+    def _build_emotion(self, tab):
+        env_def = emotion.env_defaults()
+        self.emo_segments = []
+        self._emo_sel = -1
+        self._emo_model_map = {}
+        self._emo_ref_map = {}
+        self.emo_results = {}
+        self._emo_errs = []
+        self._emo_native_dlg = None
+        self._emo_native_text = {}
+
+        head = ttk.Frame(tab)
+        head.pack(fill="x", padx=12, pady=(8, 2))
+        ttk.Label(head, text="情绪 / 台词（A 档）：逐句文本情绪分析 → 可编辑情绪脚本 → 当前试听模型近似合成 + 原生支持模型对照",
+                  style="Title.TLabel").pack(side="left")
+        ttk.Label(tab, text="本页与中文 / 英文混合 / 克隆页签完全隔离：只处理本页的脚本与模型选择，不影响原来的文本库、排行榜和克隆参考音。"
+                            "⚠ 当前 sherpa-onnx 底座（VITS / Matcha / Kokoro / Kitten0.8 / Supertonic / Pocket / ZipVoice）没有原生情绪参数："
+                            "本页用「近似效果」——语速、音高（重采样移调）、重读词（单独慢读 + 升高 + 加响）、句间停顿、响度；"
+                            "不是原生情绪。要真正的喜怒哀乐自由切换，需 IndexTTS2 / KittenTTS 2 等独立引擎包（点「原生标记预览」看同一脚本怎么传给它们）。",
+                  style="Muted.TLabel", wraplength=1250).pack(anchor="w", padx=12)
+
+        # ① 模型 + 文本
+        top = ttk.LabelFrame(tab, text=" ① 选试听模型 + 文本 → 分析成情绪脚本（可逐句修改） ", padding=6)
+        top.pack(fill="x", padx=8, pady=(4, 2))
+        row1 = ttk.Frame(top)
+        row1.pack(fill="x")
+        ttk.Label(row1, text="试听模型（已下载的都可以）:").pack(side="left")
+        self.emo_model_var = tk.StringVar()
+        self.cb_emo_model = ttk.Combobox(row1, textvariable=self.emo_model_var, state="readonly", width=52)
+        self.cb_emo_model.pack(side="left", padx=6)
+        self.cb_emo_model.bind("<<ComboboxSelected>>", self._on_emo_model_pick)
+        ttk.Button(row1, text="刷新", width=6, command=self._refresh_emo_models).pack(side="left")
+        ttk.Label(row1, text="  克隆参考音（仅 ZipVoice 用）:").pack(side="left", padx=(10, 0))
+        self.emo_ref_var = tk.StringVar()
+        self.cb_emo_ref = ttk.Combobox(row1, textvariable=self.emo_ref_var, state="readonly", width=30)
+        self.cb_emo_ref.pack(side="left", padx=4)
+        self.cb_emo_ref.bind("<<ComboboxSelected>>", lambda e: None)
+        ttk.Button(row1, text="▶ 试听参考音", command=self._emo_preview_ref).pack(side="left")
+
+        row2 = ttk.Frame(top)
+        row2.pack(fill="x", pady=(5, 0))
+        ttk.Label(row2, text="预设台词:").pack(side="left")
+        self.emo_preset_var = tk.StringVar(value=self.EMO_TEXTS[0][0])
+        cb_pre = ttk.Combobox(row2, textvariable=self.emo_preset_var, state="readonly", width=16,
+                              values=[x[0] for x in self.EMO_TEXTS])
+        cb_pre.pack(side="left", padx=6)
+        cb_pre.bind("<<ComboboxSelected>>", lambda e: self._emo_preset_fill())
+        ttk.Button(row2, text="填入到文本框", command=self._emo_preset_fill).pack(side="left")
+        self.lbl_emo_hint = ttk.Label(row2, text="", style="Muted.TLabel", wraplength=780)
+        self.lbl_emo_hint.pack(side="left", padx=12)
+
+        edf = ttk.Frame(top)
+        edf.pack(fill="x", pady=(5, 0))
+        self.emo_editor = tk.Text(edf, height=2, wrap="word", font=self.f_base, bd=0,
+                                  highlightthickness=1, highlightbackground="#e5e7eb", padx=8, pady=5)
+        self.emo_editor.pack(fill="x")
+        self.emo_editor.insert("1.0", self.EMO_TEXTS[0][1])
+
+        row3 = ttk.Frame(top)
+        row3.pack(fill="x", pady=(5, 0))
+        ttk.Button(row3, text="① 分析文本 → 情绪脚本", style="Accent.TButton",
+                   command=self._emo_analyze).pack(side="left")
+        ttk.Button(row3, text="导入脚本 JSON", command=self._emo_import_json).pack(side="left", padx=(8, 0))
+        ttk.Button(row3, text="导出脚本 JSON", command=self._emo_export_json).pack(side="left", padx=(6, 0))
+        ttk.Button(row3, text="复制脚本 JSON", command=self._emo_copy_json).pack(side="left", padx=(6, 0))
+        self.lbl_emo_script_info = ttk.Label(row3, text="", style="Muted.TLabel")
+        self.lbl_emo_script_info.pack(side="left", padx=10)
+
+        # ② 脚本表 + 编辑面板
+        mid = ttk.Frame(tab)
+        mid.pack(fill="x", padx=8, pady=(2, 0))
+        tw = ttk.Frame(mid)
+        tw.pack(side="left", fill="both", expand=True)
+        cols = ("idx", "text", "emotion", "intensity", "emphasis", "rate", "pitch", "pause")
+        self.tree_emo = ttk.Treeview(tw, columns=cols, show="headings", height=5, selectmode="browse")
+        for col, txt, w, anchor in (("idx", "#", 30, "center"), ("text", "朗读小段", 280, "w"),
+                                    ("emotion", "情绪", 88, "center"), ("intensity", "强度", 46, "e"),
+                                    ("emphasis", "重读词", 120, "w"), ("rate", "语速", 46, "e"),
+                                    ("pitch", "音高(半音)", 72, "e"), ("pause", "句后停顿", 66, "e")):
+            self.tree_emo.heading(col, text=txt)
+            self.tree_emo.column(col, width=w, anchor=anchor)
+        for k, v in emotion.EMOTIONS.items():
+            self.tree_emo.tag_configure("emo-" + k, foreground=v["color"])
+        sb = ttk.Scrollbar(tw, orient="vertical", command=self.tree_emo.yview)
+        self.tree_emo.configure(yscrollcommand=sb.set)
+        self.tree_emo.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+        self.tree_emo.bind("<<TreeviewSelect>>", self._emo_on_select)
+
+        ep = ttk.LabelFrame(mid, text=" 选中句编辑 ", padding=5)
+        ep.pack(side="left", fill="y", padx=(8, 0))
+        r_ = 0
+        ttk.Label(ep, text="情绪").grid(row=r_, column=0, sticky="w")
+        self.emo_edit_emo_var = tk.StringVar()
+        self.cb_emo_edit_emo = ttk.Combobox(ep, textvariable=self.emo_edit_emo_var, state="readonly", width=15,
+                                            values=emotion.EMO_DISPLAY)
+        self.cb_emo_edit_emo.grid(row=r_, column=1, sticky="w", padx=(4, 8))
+        ttk.Label(ep, text="强度").grid(row=r_, column=2, sticky="w")
+        self.emo_edit_int_var = tk.DoubleVar(value=0.5)
+        tk.Spinbox(ep, from_=0.0, to=1.0, increment=0.05, width=5, textvariable=self.emo_edit_int_var).grid(
+            row=r_, column=3, sticky="w", padx=4)
+        r_ += 1
+        ttk.Label(ep, text="重读词").grid(row=r_, column=0, sticky="w", pady=(4, 0))
+        self.emo_edit_emph_var = tk.StringVar()
+        ttk.Entry(ep, textvariable=self.emo_edit_emph_var, width=20).grid(row=r_, column=1, columnspan=3, sticky="we",
+                                                                           pady=(4, 0))
+        r_ += 1
+        ttk.Label(ep, text="语速").grid(row=r_, column=0, sticky="w", pady=(4, 0))
+        self.emo_edit_rate_var = tk.DoubleVar(value=1.0)
+        tk.Spinbox(ep, from_=0.50, to=2.00, increment=0.02, width=5, textvariable=self.emo_edit_rate_var).grid(
+            row=r_, column=1, sticky="w", padx=4, pady=(4, 0))
+        ttk.Label(ep, text="音高").grid(row=r_, column=2, sticky="w", pady=(4, 0))
+        self.emo_edit_pitch_var = tk.DoubleVar(value=0.0)
+        tk.Spinbox(ep, from_=-6.0, to=6.0, increment=0.5, width=5, textvariable=self.emo_edit_pitch_var).grid(
+            row=r_, column=3, sticky="w", padx=4, pady=(4, 0))
+        r_ += 1
+        eb = ttk.Frame(ep)
+        eb.grid(row=r_, column=0, columnspan=4, sticky="we", pady=(5, 0))
+        ttk.Button(eb, text="✔ 应用修改到选中句", command=self._emo_apply_edit).pack(side="left")
+        ttk.Button(eb, text="重置本句为平静", command=self._emo_reset_selected_neutral).pack(side="left", padx=(6, 0))
+        ttk.Button(eb, text="全部重置为平静", command=self._emo_reset_all_neutral).pack(side="left", padx=(6, 0))
+        ttk.Button(eb, text="删除选中句", command=self._emo_del_selected).pack(side="left", padx=(6, 0))
+        ttk.Label(ep, text="重读词用逗号分隔；强度/语速/音高可直接改，再点应用", style="Muted.TLabel").grid(
+            row=r_ + 1, column=0, columnspan=4, sticky="w", pady=(3, 0))
+
+        # ③ 全局开关 + 操作
+        ctl = ttk.Frame(tab)
+        ctl.pack(fill="x", padx=8, pady=(4, 0))
+        self.emo_on_var = tk.BooleanVar(value=bool(env_def["enabled"]))
+        ttk.Checkbutton(ctl, text="启用情绪脚本（环境变量 TTS_EMOTION）", variable=self.emo_on_var,
+                        command=self._emo_update_hint).pack(side="left")
+        ttk.Label(ctl, text="  总强度").pack(side="left", padx=(10, 0))
+        self.emo_strength_var = tk.DoubleVar(value=float(env_def["strength"]))
+        ttk.Scale(ctl, from_=0.0, to=1.0, orient="horizontal", length=100, variable=self.emo_strength_var,
+                  command=lambda e: self._emo_update_hint()).pack(side="left", padx=4)
+        self.lbl_emo_strength = ttk.Label(ctl, text="", style="Muted.TLabel", width=5)
+        self.lbl_emo_strength.pack(side="left")
+        ttk.Label(ctl, text="基础语速").pack(side="left", padx=(8, 0))
+        self.emo_speed_var = tk.DoubleVar(value=1.0)
+        ttk.Scale(ctl, from_=0.5, to=2.0, orient="horizontal", length=90, variable=self.emo_speed_var,
+                  command=lambda e: self._emo_update_hint()).pack(side="left", padx=4)
+        ttk.Label(ctl, text="说话人").pack(side="left", padx=(8, 0))
+        self.emo_sid_var = tk.IntVar(value=0)
+        tk.Spinbox(ctl, from_=0, to=7, width=4, textvariable=self.emo_sid_var).pack(side="left", padx=4)
+        ttk.Label(ctl, text="(TTS_EMOTION=0 关闭 / TTS_EMOTION_STRENGTH=0~1 设默认强度，实际以本栏为准)",
+                  style="Muted.TLabel").pack(side="left", padx=8)
+
+        act = ttk.Frame(tab)
+        act.pack(fill="x", padx=8, pady=(4, 2))
+        self.btn_emo_test = ttk.Button(act, text="▶ 试听情绪脚本（全部句子）", style="Accent.TButton",
+                                       command=lambda: self._emo_test("all"))
+        self.btn_emo_test.pack(side="left")
+        self.btn_emo_cur = ttk.Button(act, text="▶ 仅试听选中句", command=lambda: self._emo_test("current"))
+        self.btn_emo_cur.pack(side="left", padx=(8, 0))
+        self.btn_emo_ab = ttk.Button(act, text="A/B 对照（原声 vs 情绪脚本）", command=lambda: self._emo_test("ab"))
+        self.btn_emo_ab.pack(side="left", padx=(8, 0))
+        ttk.Button(act, text="原生标记预览 / 支持对照", command=self._emo_show_native).pack(side="left", padx=(8, 0))
+        ttk.Button(act, text="■ 停止", width=7, command=self._stop_all).pack(side="left", padx=(8, 0))
+        ttk.Button(act, text="打开输出文件夹", command=lambda: os.startfile(config.outputs_dir())).pack(side="left",
+                                                                                                    padx=(8, 0))
+        self.emo_status_lbl = ttk.Label(act, text="", style="Muted.TLabel")
+        self.emo_status_lbl.pack(side="left", padx=10)
+
+        # ④ 情绪听感记录
+        wrap = ttk.Frame(tab)
+        wrap.pack(fill="both", expand=True, padx=8, pady=(2, 6))
+        ttk.Label(wrap, text="情绪听感记录（双击任意一行重播；A/B 对照会依次播放原声与情绪脚本）",
+                  style="Muted.TLabel").pack(anchor="w")
+        rcols = ("time", "model", "title", "emotion", "dur", "gen", "rtf")
+        self.tree_emo_res = ttk.Treeview(wrap, columns=rcols, show="headings", height=3, selectmode="browse")
+        for col, txt, w, anchor in (("time", "时间", 62, "center"), ("model", "试听模型", 190, "w"),
+                                    ("title", "朗读内容 / 模式", 170, "w"), ("emotion", "情绪脚本", 210, "w"),
+                                    ("dur", "时长", 62, "e"), ("gen", "合成耗时", 74, "e"), ("rtf", "RTF", 52, "e")):
+            self.tree_emo_res.heading(col, text=txt)
+            self.tree_emo_res.column(col, width=w, anchor=anchor)
+        rsb = ttk.Scrollbar(wrap, orient="vertical", command=self.tree_emo_res.yview)
+        self.tree_emo_res.configure(yscrollcommand=rsb.set)
+        self.tree_emo_res.pack(side="left", fill="both", expand=True)
+        rsb.pack(side="right", fill="y")
+        self.tree_emo_res.bind("<Double-1>", self._emo_replay)
+
+        self._refresh_emo_refs()
+        self._refresh_emo_models()
+        self._emo_update_hint()
+
+    def _refresh_emo_models(self):
+        if not hasattr(self, "cb_emo_model"):
+            return
+        old_name = self._emo_selected_model().get("name", "")
+        self._emo_model_map = {}
+        disps = []
+        lang_lbl = {"zh": "中文", "en": "英文", "mix": "中英混合"}
+        for m in self.models:
+            t = m["spec"].get("type")
+            if t not in ("vits", "matcha", "kokoro", "kitten", "supertonic", "pocket", "zipvoice"):
+                continue
+            lg = m["spec"].get("lang") or "zh"
+            disp = f"【{lang_lbl.get(lg, lg)}】{m['name']}（{detect.ENGINE_LABEL.get(t, t)}）"
+            self._emo_model_map[disp] = m
+            disps.append(disp)
+        self.cb_emo_model.configure(values=disps)
+        pick = next((d for d, m in self._emo_model_map.items() if m["name"] == old_name), "")
+        if not pick and disps:
+            # 优先挑一个中文模型（情绪演示最自然），没有就第一项
+            pick = next((d for d, m in self._emo_model_map.items()
+                         if (m["spec"].get("lang") or "zh") == "zh"), disps[0])
+        self.emo_model_var.set(pick)
+        self._on_emo_model_pick(None)
+
+    def _emo_selected_model(self) -> dict:
+        try:
+            return self._emo_model_map.get(self.emo_model_var.get(), {}) or {}
+        except Exception:
+            return {}
+
+    def _refresh_emo_refs(self):
+        if not hasattr(self, "cb_emo_ref"):
+            return
+        try:
+            clone.ensure_builtin()
+            refs = clone.list_refs()
+        except Exception:
+            refs = []
+        self._emo_ref_map = {}
+        disps = []
+        for r in refs:
+            tag = "情绪" if r.get("emotion") else "普通"
+            disp = f"[{tag}·{r.get('lang', '')}] {r.get('name', '')}"
+            self._emo_ref_map[disp] = r
+            disps.append(disp)
+        self.cb_emo_ref.configure(values=disps)
+        old = self.emo_ref_var.get()
+        pick = old if old in disps else (disps[0] if disps else "")
+        self.emo_ref_var.set(pick)
+
+    def _emo_selected_ref(self) -> dict:
+        try:
+            return self._emo_ref_map.get(self.emo_ref_var.get(), {}) or {}
+        except Exception:
+            return {}
+
+    def _emo_preview_ref(self):
+        r = self._emo_selected_ref()
+        if not r:
+            messagebox.showinfo("提示", "参考音库是空的")
+            return
+        if player.play(r["path"]):
+            self.status(f"正在播放参考音：{r['name']}（{float(r.get('duration') or 0):.1f} 秒）", ACCENT)
+        else:
+            messagebox.showwarning("播放失败", f"参考音播放失败：{player.last_info().get('err', '')}")
+
+    def _on_emo_model_pick(self, _=None):
+        m = self._emo_selected_model()
+        if m and self.current is None:
+            pass
+        self._emo_update_hint()
+
+    def _emo_update_hint(self):
+        if not hasattr(self, "lbl_emo_hint"):
+            return
+        try:
+            self.lbl_emo_strength.configure(text=f"{float(self.emo_strength_var.get()):.2f}")
+        except Exception:
+            pass
+        m = self._emo_selected_model()
+        try:
+            on = bool(self.emo_on_var.get())
+            st = float(self.emo_strength_var.get())
+        except Exception:
+            on, st = True, 0.8
+        if not m:
+            self.lbl_emo_hint.configure(text="还没有已下载的模型：先到「试听台」或「英文 / 混合」页签下载一个模型。")
+            return
+        spec = m["spec"]
+        eng = detect.ENGINE_LABEL.get(spec.get("type"), spec.get("type"))
+        mode = "情绪脚本已启用" if on else "已关闭（TTS_EMOTION=0 → 按中性原声合成）"
+        self.lbl_emo_hint.configure(
+            text=f"当前模型：{eng}（{m['name']}）· {mode} · 总强度 {st:.2f} → 近似适配：语速 / 音高移调±4 半音 / 重读慢读加重 / 句间停顿 / 响度。"
+                 f"⚠ 近似效果，不是原生情绪。")
+
+    def _emo_preset_fill(self):
+        name = self.emo_preset_var.get()
+        for n, t in self.EMO_TEXTS:
+            if n == name:
+                self.emo_editor.delete("1.0", "end")
+                self.emo_editor.insert("1.0", t)
+                self._emo_analyze()
+                return
+
+    def _emo_analyze(self):
+        text = self.emo_editor.get("1.0", "end-1c").strip()
+        if not text:
+            messagebox.showinfo("提示", "文本是空的：先输入或选一条预设台词")
+            return
+        segs = emotion.analyze(text)
+        if not segs:
+            messagebox.showinfo("提示", "没有分析出可朗读的小段")
+            return
+        self.emo_segments = segs
+        self._emo_sel = 0
+        self._emo_fill_tree(0)
+        self.lbl_emo_script_info.configure(
+            text=f"已分析 {len(segs)} 句：" + " / ".join(
+                f"{emotion.EMOTION_LABEL[s['emotion']]}{s['intensity']:.2f}" for s in segs))
+        self.status(f"已生成情绪脚本：{len(segs)} 句（可直接逐句修改后试听）", "#15803d")
+
+    def _emo_fill_tree(self, select_idx=None):
+        self.tree_emo.delete(*self.tree_emo.get_children())
+        for i, s in enumerate(self.emo_segments):
+            s = emotion.normalize_segment(s)
+            self.emo_segments[i] = s
+            e = emotion.EMOTIONS[s["emotion"]]
+            pause = emotion.pause_for(s, 1.0)
+            self.tree_emo.insert("", "end", iid=str(i), tags=("emo-" + s["emotion"],), values=(
+                i + 1, s["text"], f"{e['label']}({s['emotion']})", f"{s['intensity']:.2f}",
+                "、".join(s["emphasis"]), f"{s['rate']:.2f}", f"{s['pitch']:+.1f}", f"{pause:.2f}s"))
+        if select_idx is not None and 0 <= select_idx < len(self.emo_segments):
+            iid = str(select_idx)
+            self.tree_emo.selection_set(iid)
+            self.tree_emo.see(iid)
+            self._emo_on_select(None)
+
+    def _emo_on_select(self, _=None):
+        sel = self.tree_emo.selection()
+        if not sel:
+            return
+        i = int(sel[0])
+        if i < 0 or i >= len(self.emo_segments):
+            return
+        self._emo_sel = i
+        s = emotion.normalize_segment(self.emo_segments[i])
+        e = emotion.EMOTIONS[s["emotion"]]
+        self.emo_edit_emo_var.set(f"{e['label']}（{s['emotion']}）")
+        self.emo_edit_int_var.set(s["intensity"])
+        self.emo_edit_emph_var.set("，".join(s["emphasis"]))
+        self.emo_edit_rate_var.set(s["rate"])
+        self.emo_edit_pitch_var.set(s["pitch"])
+
+    def _emo_edit_emotion_key(self) -> str:
+        raw = (self.emo_edit_emo_var.get() or "").strip()
+        m = __import__("re").search(r"（([a-z_]+)）\s*$", raw)
+        if m and m.group(1) in emotion.EMOTIONS:
+            return m.group(1)
+        if raw in emotion.EMOTIONS:
+            return raw
+        return emotion.LABEL_TO_KEY.get(raw, "neutral")
+
+    def _emo_apply_edit(self):
+        sel = self.tree_emo.selection()
+        if not sel:
+            messagebox.showinfo("提示", "先在脚本表里选一行")
+            return
+        i = int(sel[0])
+        if i < 0 or i >= len(self.emo_segments):
+            return
+        s = dict(self.emo_segments[i])
+        key = self._emo_edit_emotion_key()
+        try:
+            inten = float(self.emo_edit_int_var.get())
+        except Exception:
+            inten = s.get("intensity", 0.5)
+        try:
+            rate = float(self.emo_edit_rate_var.get())
+        except Exception:
+            rate = s.get("rate", 1.0)
+        try:
+            pitch = float(self.emo_edit_pitch_var.get())
+        except Exception:
+            pitch = s.get("pitch", 0.0)
+        s.update({"emotion": key, "intensity": inten, "rate": rate, "pitch": pitch,
+                  "emphasis": self.emo_edit_emph_var.get()})
+        s = emotion.normalize_segment(s)
+        self.emo_segments[i] = s
+        self._emo_fill_tree(i)
+        self.status(f"第 {i + 1} 句已更新：{emotion.EMOTION_LABEL[s['emotion']]} · 强度 {s['intensity']:.2f} · "
+                    f"语速 {s['rate']:.2f} · 音高 {s['pitch']:+.1f} · 重读 {'、'.join(s['emphasis']) or '无'}", "#15803d")
+
+    def _emo_reset_selected_neutral(self):
+        sel = self.tree_emo.selection()
+        if not sel:
+            messagebox.showinfo("提示", "先在脚本表里选一行")
+            return
+        i = int(sel[0])
+        s = dict(self.emo_segments[i])
+        s.update({"emotion": "neutral", "intensity": 0.5, "emphasis": [], "rate": 1.0, "pitch": 0.0})
+        self.emo_segments[i] = emotion.normalize_segment(s)
+        self._emo_fill_tree(i)
+        self.status(f"第 {i + 1} 句已重置为平静", "#15803d")
+
+    def _emo_reset_all_neutral(self):
+        if not self.emo_segments:
+            messagebox.showinfo("提示", "脚本是空的：先点「① 分析文本 → 情绪脚本」")
+            return
+        for i, s in enumerate(self.emo_segments):
+            s = dict(s)
+            s.update({"emotion": "neutral", "intensity": 0.5, "emphasis": [], "rate": 1.0, "pitch": 0.0})
+            self.emo_segments[i] = emotion.normalize_segment(s)
+        self._emo_fill_tree(max(0, self._emo_sel))
+        self.lbl_emo_script_info.configure(text=f"已全部重置为平静（{len(self.emo_segments)} 句）")
+        self.status("全部句子已重置为平静", "#15803d")
+
+    def _emo_del_selected(self):
+        sel = self.tree_emo.selection()
+        if not sel:
+            return
+        i = int(sel[0])
+        if 0 <= i < len(self.emo_segments):
+            self.emo_segments.pop(i)
+            self._emo_fill_tree(min(i, len(self.emo_segments) - 1) if self.emo_segments else None)
+            self.status(f"已删除第 {i + 1} 句（剩 {len(self.emo_segments)} 句）")
+
+    def _emo_collect_script(self) -> list:
+        return emotion.normalize_script(self.emo_segments)
+
+    def _emo_require_script(self) -> list:
+        segs = self._emo_collect_script()
+        if not segs:
+            txt = self.emo_editor.get("1.0", "end-1c").strip()
+            if txt:
+                self._emo_analyze()
+                segs = self._emo_collect_script()
+        if not segs:
+            messagebox.showinfo("提示", "情绪脚本是空的：先点「① 分析文本 → 情绪脚本」")
+        return segs
+
+    def _emo_export_json(self):
+        segs = self._emo_require_script()
+        if not segs:
+            return
+        path = filedialog.asksaveasfilename(title="导出情绪脚本 JSON", defaultextension=".json",
+                                            initialdir=config.outputs_dir(),
+                                            initialfile="情绪脚本.json",
+                                            filetypes=[("JSON", "*.json"), ("全部", "*.*")])
+        if not path:
+            return
+        try:
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(emotion.to_json(segs))
+            self.status(f"情绪脚本已导出：{path}", "#15803d")
+        except Exception as e:
+            messagebox.showerror("导出失败", str(e))
+
+    def _emo_copy_json(self):
+        segs = self._emo_require_script()
+        if not segs:
+            return
+        try:
+            self.clipboard_clear()
+            self.clipboard_append(emotion.to_json(segs))
+            self.status("脚本 JSON 已复制到剪贴板（格式：text / emotion / intensity / emphasis / rate / pitch）", "#15803d")
+        except Exception as e:
+            messagebox.showerror("复制失败", str(e))
+
+    def _emo_import_json(self):
+        path = filedialog.askopenfilename(title="导入情绪脚本 JSON", initialdir=config.outputs_dir(),
+                                          filetypes=[("JSON", "*.json"), ("全部", "*.*")])
+        if not path:
+            return
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                segs = emotion.from_json(f.read())
+            if not segs:
+                messagebox.showinfo("提示", "这个 JSON 里没有可用的句子")
+                return
+        except Exception as e:
+            messagebox.showerror("导入失败", f"脚本 JSON 解析失败：{e}")
+            return
+        self.emo_segments = segs
+        self._emo_sel = 0
+        self._emo_fill_tree(0)
+        self.lbl_emo_script_info.configure(text=f"已导入脚本：{len(segs)} 句")
+        self.status(f"已导入情绪脚本：{len(segs)} 句", "#15803d")
+
+    def _emo_test(self, mode: str = "all"):
+        if self.busy:
+            self.status("正在忙（下载/合成/测评中），等它跑完再试", "#b45309")
+            return
+        m = self._emo_selected_model()
+        if not m:
+            messagebox.showinfo("还没有模型",
+                                "还没有已下载的模型。\n请先到「试听台」或「英文 / 混合」页签下载一个模型，再回本页试听情绪脚本。")
+            self.nb.select(0)
+            return
+        segs = self._emo_require_script()
+        if not segs:
+            return
+        if mode == "current":
+            sel = self.tree_emo.selection()
+            i = int(sel[0]) if sel else max(0, self._emo_sel)
+            if i < 0 or i >= len(segs):
+                i = 0
+            segs = [segs[i]]
+            self.lbl_emo_script_info.configure(text=f"仅试听第 {i + 1} 句：{segs[0]['text'][:24]}")
+        spec = m["spec"]
+        if spec.get("type") == "zipvoice":
+            r = self._emo_selected_ref()
+            if not r:
+                messagebox.showwarning("缺少参考音", "ZipVoice 是克隆模型，需要参考音频：请在本页右上「克隆参考音」里选一段（内置 16 段里有 12 段是不同情绪的）。")
+                return
+            if not (r.get("text") or "").strip():
+                messagebox.showwarning("缺少参考文本",
+                                       f"ZipVoice 需要「参考文本」：\n\n请到「克隆 / 声音复刻」→「参考音库」选中「{r['name']}」，"
+                                       "把音频里念的字原样填上并点「保存参考文本」。")
+                return
+            engine.set_clone_ref(r)
+            config.log(f"[情绪] ZipVoice 使用参考音：{r.get('name')}（{r.get('id')}）")
+        on = bool(self.emo_on_var.get())
+        strength = float(self.emo_strength_var.get())
+        base_speed = float(self.emo_speed_var.get())
+        sid = max(0, int(self.emo_sid_var.get()))
+        threads = config.threads_of(self.settings)
+        m_copy = {"name": m["name"], "dir": m["dir"], "spec": dict(spec)}
+        self._emo_errs = []
+        self._set_busy(True)
+        self.cancel_evt.clear()
+        self.progress.configure(value=0)
+        self.emo_status_lbl.configure(text="准备情绪合成…")
+        config.log(f"[情绪] 开始：模型={m_copy['name']} 模式={mode} 句数={len(segs)} 启用={on} 总强度={strength:.2f} "
+                   f"基础语速={base_speed:.2f} sid={sid} 脚本={emotion.to_json(segs, 0)}")
+
+        def work():
+            try:
+                self.q.put(("emo_status", f"加载模型 {m_copy['name']}…"))
+                sp = dict(m_copy["spec"])
+                err = engine.ensure_ready(m_copy["dir"], sp)
+                if err:
+                    raise RuntimeError(err)
+                variants = list(sp.get("variants") or [])
+                tts, chosen, errs = None, "", []
+                for v in variants:
+                    if self.cancel_evt.is_set():
+                        break
+                    try:
+                        tts = engine.get_tts(m_copy["dir"], sp, v, threads)
+                        chosen = v
+                        break
+                    except Exception as ve:
+                        errs.append(f"{os.path.basename(v) or '默认'}：{ve}")
+                if tts is None:
+                    raise RuntimeError("；".join(errs) or "模型加载失败")
+                if mode == "ab":
+                    passes = [("A/B·原声", True), ("A/B·情绪脚本", False)]
+                elif not on:
+                    passes = [("中性原声", True)]
+                else:
+                    passes = [("情绪脚本", False)]
+                done_items = []
+                for label, neutral in passes:
+                    if self.cancel_evt.is_set():
+                        break
+                    self.q.put(("emo_status",
+                                f"正在合成（{m_copy['name']} · {os.path.basename(chosen)}）· {label}…"))
+
+                    def cb(pg, _label=label):
+                        self.q.put(("progress", pg, f"情绪合成中 {int(pg * 100)}%"))
+                        self.q.put(("emo_status", f"{_label}：{int(pg * 100)}%"))
+
+                    t0 = datetime.datetime.now()
+                    samples, sr, infos = emotion.synthesize_script(
+                        tts, segs, sid, base_speed=base_speed, strength=strength, on_progress=cb,
+                        cancel=self.cancel_evt, neutral=neutral, lang=sp.get("lang") or "")
+                    dt = (datetime.datetime.now() - t0).total_seconds()
+                    if self.cancel_evt.is_set() and len(samples) == 0:
+                        raise RuntimeError("已取消")
+                    qmsg = engine.synth_quality(samples, sr)
+                    if qmsg:
+                        raise RuntimeError(qmsg)
+                    raw_peak = engine.peak_level(samples)
+                    samples, gain, _p = engine.boost_loudness(samples)
+                    dur = len(samples) / float(sr)
+                    stamp = datetime.datetime.now().strftime("%H%M%S")
+                    safe = downloader.sanitize(m_copy["name"])
+                    tag = "neutral" if neutral else "emo"
+                    path = os.path.join(config.outputs_dir(), f"emo_{safe}_{stamp}_{tag}.wav")
+                    engine.save_wav(samples, sr, path)
+                    if neutral:
+                        emo_summary = "原声（无情绪近似）"
+                    else:
+                        emo_summary = "、".join(dict.fromkeys(
+                            emotion.EMOTION_LABEL.get(x.get("emotion", "neutral"), "平静") for x in infos)) or "平静"
+                    title = label if mode == "ab" else (segs[0]["text"][:18] if len(segs) == 1 else f"{len(segs)} 句")
+                    config.log(f"[情绪合成] {m_copy['name']} · 变体 {os.path.basename(chosen)} · {label} · "
+                               f"采样率 {sr} · 时长 {dur:.2f}s · 耗时 {dt:.2f}s · 情绪 {emo_summary} · "
+                               f"原峰值 {raw_peak:.3f}" + (f" · 自动增益 {gain:.1f}x" if gain > 1.01 else "") +
+                               f" → {path}")
+                    item = {"path": path, "model": m_copy["name"], "title": title, "emotion": emo_summary,
+                            "dur": dur, "gen": dt, "rtf": dt / max(dur, 0.01), "samples": samples, "sr": sr,
+                            "time": datetime.datetime.now().strftime("%H:%M:%S"), "infos": infos,
+                            "neutral": neutral, "gain": gain, "peak": raw_peak,
+                            "adapter": "近似（sherpa-onnx 无原生情绪参数）"}
+                    done_items.append(item)
+                    self.q.put(("emo_result", item))
+                self.q.put(("emo_done", done_items))
+            except Exception as e:
+                config.log(f"[情绪合成失败] {m_copy['name']}：{e}")
+                self.q.put(("emo_task_err", f"{m_copy['name']}：{e}"))
+                self.q.put(("emo_done", []))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _add_emo_result(self, item):
+        iid = f"e{len(self.emo_results) + 1}"
+        self.emo_results[iid] = item
+        self.tree_emo_res.insert("", "end", iid=iid, values=(
+            item["time"], item["model"], item["title"], item["emotion"],
+            f"{item['dur']:.2f}s", f"{item['gen']:.2f}s", f"{item['rtf']:.2f}"))
+        self.tree_emo_res.selection_set(iid)
+        self.tree_emo_res.see(iid)
+
+    def _emo_replay(self, _=None):
+        sel = self.tree_emo_res.selection()
+        if not sel:
+            return
+        item = self.emo_results.get(sel[0])
+        if not item:
+            return
+        if player.play(item["path"]):
+            self.status(f"正在重播（情绪）：{item['model']} · {item['title']} · {item['emotion']} · {item['dur']:.1f} 秒", ACCENT)
+        else:
+            messagebox.showwarning("播放失败", player.last_info().get("err", ""))
+
+    def _emo_show_native(self, _=None):
+        segs = self._emo_collect_script()
+        m = self._emo_selected_model()
+        if self._emo_native_dlg is not None:
+            try:
+                if self._emo_native_dlg.winfo_exists():
+                    self._emo_native_dlg.lift()
+                    self._emo_native_dlg.focus_force()
+                    self._emo_native_refresh()
+                    return
+            except Exception:
+                pass
+        dlg = tk.Toplevel(self)
+        self._emo_native_dlg = dlg
+        dlg.title("原生情绪模型对照 / 标记预览（A 档只做预览，B 档再做独立引擎包）")
+        dlg.geometry("1040x640")
+        dlg.configure(bg=BG)
+        top = ttk.Frame(dlg)
+        top.pack(fill="x", padx=10, pady=(8, 4))
+        ttk.Label(top, text="原生支持情绪 / 重读 / 停顿的模型：同一份脚本该传什么（可复制）", style="Title.TLabel").pack(anchor="w")
+        self.lbl_emo_native_cur = ttk.Label(top, text="", style="Muted.TLabel", wraplength=990)
+        self.lbl_emo_native_cur.pack(anchor="w", pady=(3, 0))
+        body = ttk.Frame(dlg)
+        body.pack(fill="both", expand=True, padx=10, pady=(4, 4))
+        self.lb_emo_native = tk.Listbox(body, width=34, exportselection=False, font=self.f_base,
+                                        activestyle="none", highlightthickness=1, highlightbackground="#d1d5db")
+        self.lb_emo_native.pack(side="left", fill="y")
+        self._emo_native_items = emotion.NATIVE_BACKENDS
+        for b in self._emo_native_items:
+            self.lb_emo_native.insert("end", b["name"])
+        self.lb_emo_native.bind("<<ListboxSelect>>", lambda e: self._emo_native_show_index())
+        right = ttk.Frame(body)
+        right.pack(side="left", fill="both", expand=True, padx=(8, 0))
+        self.txt_emo_native = tk.Text(right, wrap="word", font=self.f_base, bd=0, highlightthickness=1,
+                                      highlightbackground="#e5e7eb", padx=10, pady=8)
+        sb = ttk.Scrollbar(right, orient="vertical", command=self.txt_emo_native.yview)
+        self.txt_emo_native.configure(yscrollcommand=sb.set)
+        self.txt_emo_native.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+        bot = ttk.Frame(dlg)
+        bot.pack(fill="x", padx=10, pady=(0, 8))
+        ttk.Button(bot, text="📋 复制当前后端的标记 / 参数", command=self._emo_native_copy).pack(side="left")
+        ttk.Button(bot, text="打开对应 GitHub 仓库（需联网）", command=self._emo_native_open).pack(side="left", padx=(8, 0))
+        ttk.Button(bot, text="关闭", command=dlg.destroy).pack(side="right")
+        ttk.Label(bot, text="A 档仅做预览对照，实际出声仍是近似适配",
+                  style="Muted.TLabel").pack(side="left", padx=12)
+        self._emo_native_refresh()
+        self.lb_emo_native.selection_set(0)
+        self._emo_native_show_index()
+
+    def _emo_native_refresh(self):
+        segs = self._emo_collect_script()
+        m = self._emo_selected_model()
+        if m:
+            eng = detect.ENGINE_LABEL.get(m["spec"].get("type"), m["spec"].get("type"))
+            cur = (f"当前试听模型：{m['name']}（{eng}）→ sherpa-onnx 底座没有原生情绪参数，本页是近似效果。"
+                   f"下面的标记 / 参数是给原生模型用的对照。")
+        else:
+            cur = "当前没选试听模型；下面仍可预览脚本在原生模型里的标记 / 参数。"
+        if not segs:
+            cur += "（脚本为空：先在主界面点「① 分析文本 → 情绪脚本」）"
+        try:
+            self.lbl_emo_native_cur.configure(text=cur)
+        except Exception:
+            pass
+        self._emo_native_text = {}
+        for b in self._emo_native_items:
+            try:
+                pv = emotion.native_preview(segs, b["id"])
+                text = (f"【{b['name']}】\n仓库：{b['repo']}\n核对状态：{b['verified']}\n\n"
+                        f"原生能力：{b['capability']}\n\n调用形式：{b['params']}\n\n"
+                        f"───── 当前脚本转换结果 ─────\n{pv.get('text') or '（脚本为空）'}")
+                if pv.get("call"):
+                    text += f"\n\n───── 示例调用 ─────\n{pv['call']}"
+            except Exception as e:
+                text = f"【{b['name']}】\n转换失败：{e}"
+            self._emo_native_text[b["id"]] = (text, b["repo"])
+
+    def _emo_native_show_index(self):
+        sel = self.lb_emo_native.curselection()
+        if not sel or not hasattr(self, "txt_emo_native"):
+            return
+        b = self._emo_native_items[sel[-1]]
+        text, _url = self._emo_native_text.get(b["id"], ("", ""))
+        try:
+            self.txt_emo_native.delete("1.0", "end")
+            self.txt_emo_native.insert("1.0", text)
+        except Exception:
+            pass
+
+    def _emo_native_copy(self):
+        sel = self.lb_emo_native.curselection()
+        if not sel:
+            return
+        b = self._emo_native_items[sel[-1]]
+        text, _url = self._emo_native_text.get(b["id"], ("", ""))
+        if not text:
+            return
+        try:
+            self.clipboard_clear()
+            self.clipboard_append(text)
+            self.status(f"已复制「{b['name']}」的标记 / 参数到剪贴板", "#15803d")
+        except Exception as e:
+            messagebox.showerror("复制失败", str(e))
+
+    def _emo_native_open(self):
+        sel = self.lb_emo_native.curselection()
+        if not sel:
+            return
+        b = self._emo_native_items[sel[-1]]
+        self._open_url(b["repo"])
 
 
 class ScoreDialog(tk.Toplevel):

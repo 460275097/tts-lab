@@ -109,10 +109,52 @@ def bench_auto():
     return 0 if ok else 5
 
 
+def emo_auto():
+    """v1.7.0 无人值守自测：情绪页签分析 → 合成 → 检查 16 段内置参考音都在（用于验证打包后的 exe）。"""
+    import time
+    from app import clone, player
+    from app.ui import App
+
+    player.play = lambda path: True  # 自检不出声，只看链路是否跑通
+    app = App()
+    app.update()
+    app.nb.select(7)
+    vals = app.cb_emo_model.cget("values")
+    pick = next((d for d in vals if "xiao_ya" in d), vals[0] if vals else "")
+    if not pick:
+        app.destroy()
+        return 3
+    app.emo_model_var.set(pick)
+    app._on_emo_model_pick(None)
+    app.emo_editor.delete("1.0", "end")
+    app.emo_editor.insert("1.0", "太好了！我们终于赶上了。")
+    app._emo_analyze()
+    app._emo_test("all")
+    deadline = time.time() + 240
+    while time.time() < deadline and (app.busy or not app.emo_results):
+        app.update()
+        time.sleep(0.05)
+    app.update()
+    ok = bool(app.emo_results) and not app.busy
+    if ok:
+        it = list(app.emo_results.values())[-1]
+        ok = os.path.exists(it["path"]) and it["dur"] > 0.3 and it.get("peak", 0) > 0.01
+        try:
+            os.remove(it["path"])
+        except Exception:
+            pass
+    refs = [r for r in clone.list_refs() if r.get("builtin")]
+    ok = ok and len(refs) == 16
+    app.destroy()
+    return 0 if ok else 5
+
+
 if __name__ == "__main__":
     if "--selftest" in sys.argv:
         idx = sys.argv.index("--selftest")
         sys.exit(selftest(sys.argv[idx + 1:]))
+    if "--emo-auto" in sys.argv:
+        sys.exit(emo_auto())
     if "--ui-auto" in sys.argv:
         sys.exit(ui_auto())
     if "--bench-auto" in sys.argv:

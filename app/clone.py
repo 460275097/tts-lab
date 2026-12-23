@@ -31,6 +31,43 @@ BUILTIN_META = [
      "text": "Hello, this is a reference voice for speech cloning. Please keep your tone natural and steady, and speak clearly."},
 ]
 
+# v1.7.0 情绪参考音库（A 档）：中英各 6 种情绪（平静 / 开心 / 生气 / 悲伤 / 惊讶 / 温柔）。
+# 用软件自己的模型（小雅 int8 / Piper amy）按情绪脚本近似合成，供 ZipVoice 等克隆模型「用参考音表达情绪」，
+# 也可在情绪页签里当「情绪对照参考音」。文本与 wav 逐字对应，可直接被 ZipVoice 使用。
+EMOTION_REF_SPECS = [
+    ("emo-zh-neutral", "情绪·中文·平静", "zh", "zh_female", "neutral", "平静",
+     "大家好，这是一段用于情绪参考的中文音频，请保持自然平稳的语速。"),
+    ("emo-zh-happy", "情绪·中文·开心", "zh", "zh_female", "happy", "开心",
+     "太好了，今天真是开心的一天！希望你也像我一样，心里装满快乐。"),
+    ("emo-zh-angry", "情绪·中文·生气", "zh", "zh_female", "angry", "生气",
+     "你这样做真的太过分了！请你立刻停止，不要再找任何借口！"),
+    ("emo-zh-sad", "情绪·中文·悲伤", "zh", "zh_female", "sad", "悲伤",
+     "对不起，我来晚了。有些话还没来得及说，你就已经离开了。"),
+    ("emo-zh-surprised", "情绪·中文·惊讶", "zh", "zh_female", "surprised", "惊讶",
+     "天哪，真没想到会在这里遇见你！这简直太让人意外了！"),
+    ("emo-zh-gentle", "情绪·中文·温柔", "zh", "zh_female", "gentle", "温柔",
+     "晚安，亲爱的。别怕，我就在这里陪着你，好好休息吧。"),
+    ("emo-en-neutral", "情绪·英文·平静", "en", "en_female", "neutral", "平静",
+     "Hello, this is an emotional reference voice for speech cloning. Please keep your tone natural and steady, and read every word clearly."),
+    ("emo-en-happy", "情绪·英文·开心", "en", "en_female", "happy", "开心",
+     "I am so happy today, because everything is going so well! I just want to share this joy with everyone I meet."),
+    ("emo-en-angry", "情绪·英文·生气", "en", "en_female", "angry", "生气",
+     "That is absolutely unacceptable! Stop what you are doing right now, and do not make any more excuses for this mistake!"),
+    ("emo-en-sad", "情绪·英文·悲伤", "en", "en_female", "sad", "悲伤",
+     "I am so sorry. There are so many things I never got to say to you, and now that you are already gone, I miss you every single day."),
+    ("emo-en-surprised", "情绪·英文·惊讶", "en", "en_female", "surprised", "惊讶",
+     "Oh my goodness, I cannot believe it is really you! What a wonderful and unexpected surprise to see you here today! I had no idea you were coming back this week!"),
+    ("emo-en-gentle", "情绪·英文·温柔", "en", "en_female", "gentle", "温柔",
+     "Good night, my dear. Do not worry, I am right here with you. Just close your eyes and rest now, everything will be fine."),
+]
+
+for _rid, _name, _lang, _gender, _emo, _label, _text in EMOTION_REF_SPECS:
+    BUILTIN_META.append({
+        "id": _rid, "name": _name, "lang": _lang, "gender": "女声",
+        "source": "内置（情绪近似合成：小雅 int8 / Piper amy）",
+        "text": _text, "emotion": _emo, "emotion_label": _label,
+    })
+
 ACCEPT_EXTS = (".wav", ".mp3", ".flac", ".ogg")
 FFMPEG_EXTS = (".m4a", ".aac", ".mp4", ".wma", ".amr")
 MIN_SEC, GOOD_MIN, GOOD_MAX, MAX_SEC, HARD_CUT = 2.0, 3.0, 10.0, 15.0, 20.0
@@ -140,14 +177,15 @@ def ensure_builtin() -> int:
             "id": rid, "name": meta["name"], "lang": meta["lang"], "gender": meta["gender"],
             "source": meta["source"], "builtin": True, "duration": round(dur, 2), "sr": sr,
             "text": _read_text(rid) or bundled_text, "created": time.strftime("%Y-%m-%d %H:%M"),
-            "asset_size": asset_size,
+            "asset_size": asset_size, "emotion": meta.get("emotion", ""),
+            "emotion_label": meta.get("emotion_label", ""),
         }
         if not entry:
             idx["refs"].append(fresh)
             changed = True
         else:
             # 内置段：补齐/同步元信息，但保留用户自己改过的文本与名称
-            for k in ("lang", "gender", "builtin", "sr", "asset_size"):
+            for k in ("lang", "gender", "builtin", "sr", "asset_size", "emotion", "emotion_label"):
                 if entry.get(k) != fresh[k]:
                     entry[k] = fresh[k]
                     changed = True
