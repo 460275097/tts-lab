@@ -498,7 +498,20 @@ def synthesize_segment(tts, seg: dict, sid: int = 0, base_speed: float = 1.0, st
     rate, semi, gain = (1.0, 0.0, 1.0) if neutral else (p["rate"], p["semitones"], p["gain"])
     pause = 0.25 if neutral else p["pause"]
     lang = lang or _lang_of(seg["text"])
-    runs = [(seg["text"], False)] if neutral else _emphasis_runs(seg["text"], seg["emphasis"])
+    # 原生情绪引擎（B/C 档引擎包）：情绪、重音、响度都由模型自己按 emo_vector / emo_audio 生成，
+    # 这里只把「本句情绪」交给适配器，不再叠加重采样移调 / 重读切分（否则会二次加工、听起来发飘）。
+    native = bool(getattr(tts, "native_emotion", False))
+    hook = getattr(tts, "set_segment", None)
+    if hook is not None:
+        try:
+            hook(None if neutral else seg, 1.0 if neutral else strength, p, neutral)
+        except Exception:
+            pass
+    if native:
+        semi, gain = 0.0, 1.0
+        runs = [(seg["text"], False)]
+    else:
+        runs = [(seg["text"], False)] if neutral else _emphasis_runs(seg["text"], seg["emphasis"])
     pieces, sr_out = [], 0
     n_runs = max(1, len(runs))
     for ri, (chunk, is_em) in enumerate(runs):
@@ -598,10 +611,19 @@ NATIVE_BACKENDS = [
     },
     {
         "id": "indextts2", "name": "IndexTTS2 / 2.5（PyTorch，GPU 推荐）", "repo": "https://github.com/index-tts/index-tts",
-        "verified": "已对照仓库 README（emo_vector / emo_alpha / emo_text / use_emo_text / duration_factor）",
+        "verified": "已对照仓库 README + indextts/infer_v2.py 源码（emo_vector / emo_alpha / emo_text / use_emo_text / emo_audio_prompt）",
         "capability": "原生情绪控制：情绪参考音频 emo_audio_prompt、8 维情绪向量 emo_vector、情绪描述 emo_text（use_emo_text=True）、"
                       "情绪权重 emo_alpha、语速 duration_factor（>1 变慢）；音色与情绪解耦。需独立 PyTorch 引擎包（B 档），当前未内置。",
         "params": "infer(spk_audio_prompt, text, emo_vector=[...], emo_alpha=..., duration_factor=...)",
+        "pack": "indextts2", "status": "B 档引擎包：情绪页签「引擎包」面板可下载（约 3~7 GB）",
+    },
+    {
+        "id": "f5tts", "name": "F5-TTS（情绪参考音 · 轻量克隆）", "repo": "https://github.com/SWivid/F5-TTS",
+        "verified": "已对照仓库 src/f5_tts/api.py 与 infer/utils_infer.py（ref_file / ref_text / gen_text / speed / nfe_step）",
+        "capability": "情绪和音色都来自参考音：12 段内置情绪参考音直接选，就是「同一把嗓子，不同情绪」；"
+                      "支持语速 speed、nfe_step 质量档。需独立 PyTorch 引擎包（C 档）。",
+        "params": "infer(ref_file, ref_text, gen_text, speed=1.0, nfe_step=24)",
+        "pack": "f5tts", "status": "C 档引擎包：情绪页签「引擎包」面板可下载（约 1.7 GB）",
     },
     {
         "id": "cosyvoice", "name": "CosyVoice / CosyVoice3（instruct 指令控制）", "repo": "https://github.com/QwenAudio/CosyVoice",

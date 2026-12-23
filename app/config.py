@@ -4,8 +4,8 @@ import os
 import sys
 import time
 
-APP_NAME = "朗读模型试听台（中文 / 英文 / 中英混合 / 克隆 / 情绪）"
-APP_VERSION = "1.7.0"
+APP_NAME = "朗读模型试听台（中文 / 英文 / 中英混合 / 克隆 / 情绪 / 原生情绪引擎）"
+APP_VERSION = "1.8.0"
 
 PRESET_ENDPOINTS = [
     "https://hf-mirror.com",

@@ -1,10 +1,52 @@
-# 朗读模型试听台（中文 / 英文 / 中英混合 / 克隆 / 情绪）v1.7.0
+# 朗读模型试听台（中文 / 英文 / 中英混合 / 克隆 / 情绪 / 原生情绪引擎）v1.8.0
 
 一个 Windows 桌面工具，用来**实际听**本地 ONNX 朗读模型、并把它们的差别**量化测出来**：
 
 输入公开模型库地址 → 自动下载 → 自动识别引擎（VITS / Piper / Matcha / Kokoro / KittenTTS / Supertonic / Pocket TTS / MeloTTS ONNX / **ZipVoice 克隆**）与语言 → 选文本试听 → 批量客观测评 → 综合排行榜 → 盲听 A/B 累加 Elo → 一键导出报告。
 
-只针对**蒸馏或量化过的**小模型（ONNX 权重），所以体积从 16 MB 到 430 MB，普通笔记本 CPU 就能跑。v1.4.0 在原有中文功能之上**新增英文与中英混合模型**，中文的试听、测评、排行榜完全隔离、互不影响；v1.5.0 按方案 A「纯 ONNX 扩展」把共享底座与前端依赖打进 exe，新增 KittenTTS / Supertonic / Pocket TTS / MeloTTS ONNX 四类新结构模型，不需要 PyTorch、不需要显卡；**v1.6.0 新增第 7 个页签「🎙 克隆 / 声音复刻」**，接入 ZipVoice（中英双语零样本克隆）与 Pocket TTS（英文克隆），带独立的克隆模型目录、调研榜、实测榜、参考音库和克隆文本库，与中文 / 英文 / 混合原有界面完全隔离；**v1.7.0 新增第 8 个页签「🎭 情绪 / 台词」（A 档）**：逐句文本情绪分析 → 可编辑情绪脚本 → 当前 sherpa-onnx 模型的近似合成（语速 / 音高 / 重读 / 停顿 / 响度）+ 原生支持情绪模型（KittenTTS 2、IndexTTS2/2.5、CosyVoice、Qwen3-TTS、fish-speech）的标记对照预览，并把内置参考音库扩到 16 段（新增中英各 6 种情绪参考音）。
+只针对**蒸馏或量化过的**小模型（ONNX 权重），所以体积从 16 MB 到 430 MB，普通笔记本 CPU 就能跑。v1.4.0 在原有中文功能之上**新增英文与中英混合模型**，中文的试听、测评、排行榜完全隔离、互不影响；v1.5.0 按方案 A「纯 ONNX 扩展」把共享底座与前端依赖打进 exe，新增 KittenTTS / Supertonic / Pocket TTS / MeloTTS ONNX 四类新结构模型，不需要 PyTorch、不需要显卡；**v1.6.0 新增第 7 个页签「🎙 克隆 / 声音复刻」**，接入 ZipVoice（中英双语零样本克隆）与 Pocket TTS（英文克隆），带独立的克隆模型目录、调研榜、实测榜、参考音库和克隆文本库，与中文 / 英文 / 混合原有界面完全隔离；**v1.7.0 新增第 8 个页签「🎭 情绪 / 台词」（A 档）**：逐句文本情绪分析 → 可编辑情绪脚本 → 当前 sherpa-onnx 模型的近似合成（语速 / 音高 / 重读 / 停顿 / 响度）+ 原生支持情绪模型（KittenTTS 2、IndexTTS2/2.5、CosyVoice、Qwen3-TTS、fish-speech）的标记对照预览，并把内置参考音库扩到 16 段（新增中英各 6 种情绪参考音）；**v1.8.0 在第 8 页签里新增「情绪引擎包（B/C 档 · 原生情绪）」子页签**：用「独立下载的引擎包」接入真正带情绪参数的 PyTorch 模型——B 档 IndexTTS2（情绪向量 / 情绪参考音 / 文字指令，中文最强）、C 档 F5-TTS（情绪参考音）——exe 只带几十 KB 的引擎包管理器，PyTorch 与权重全部下载到 `data\engine_packs\`，**exe 仍为 71.6 MB（< 100 MB）**；情绪页面新增 9 个情绪按键、emo_alpha 权重滑块、情绪文字指令输入框和「情绪引擎实测榜」，**只有真实下载并成功出声的包才盖「✅已过检验」并进榜**。
+
+> v1.8.0 实测状态：**C 档 F5-TTS 已下载并真实出声，已过检验**；**B 档 IndexTTS2 的独立运行环境已装好，但 6.8 GB 权重未下载，界面如实标注「⬇未下载 · — 未验证出声」**（本机 8 GB 内存 + 2 核 CPU 跑不动它）。
+
+## v1.8.0 新增（2026-12-23）—— 第 8 页签拆出「情绪引擎包」（B/C 档 · 原生情绪）
+
+**边界**：A 档是「近似效果」，B/C 档才是真的把情绪参数喂给模型。B/C 档不塞进 exe，而是做成**独立下载的「情绪引擎包」**：exe 内只新增 `app/engine_pack.py`（包注册 / 状态 / 安装脚本生成 / 子进程桥 / 实测榜接口）+ `engine_bridge/`（worker 与后端，共几十 KB）；PyTorch、transformers 和权重全部放在 exe 同目录的 `data\engine_packs\` 下。
+
+**1. 两个子页签（互不干扰）**
+
+第 8 页签「🎭 情绪 / 台词」现在是两个子页签：
+
+- **① 情绪脚本（A 档 · 近似合成，已装 ONNX 模型）**：v1.7.0 的全部功能原样保留（分析 → 可编辑脚本 → 全部句 / 当前句 / A/B 对照 → 原生标记预览），回归 50 项全部 PASS。
+- **② 情绪引擎包（B/C 档 · 原生情绪，需单独下载）**：
+  - ⓪ **共享底座**：便携 Python 3.11.10 + CPU 版 PyTorch / torchaudio，一次装好所有包共用（本机实测约 1.87 GB，界面显示 ✅ 已装好 + 版本号 + 安装时间；可「安装 / 修复共享底座」）。
+  - ① **引擎包列表**：两行（B 档 IndexTTS2、C 档 F5-TTS），列 = 档位 / 引擎包 / 预计体积 / 实占 / 状态 / 检验；按钮 = ⬇下载并安装、✔运行自检、📄看安装日志、📂打开包目录、🌐厂商仓库。状态徽标：`✅已下载` / `⏳安装中 N%` / `⬇未下载` / `⬇未下载（需先装底座）`；检验列：`✅已过检验 <时间>` 或 `— 未验证出声`。
+  - ② **情绪按键**：9 个按键（平静 / 开心 / 兴奋 / 悲伤 / 生气 / 惊讶 / 温柔 / 紧张 / 沉思），先在「① 情绪脚本」点中一句，再点按键即套用；**emo_alpha 滑块 0.0–1.2**（0 = 只留音色、1.0 = 标准、>1 = 夸张；模型内部对情绪向量按 0~1 裁剪）；**情绪文字指令**输入框（如「温柔地说」）与「套用到选中句 + 文字指令」。
+  - ③ **情绪引擎实测榜**：档位 / 引擎 / 实测语言 / 支持语言 / 情绪方式 / 权重 / 时长 / 耗时 / RTF / 检验 / 时间，按 RTF 从快到慢；**只有真实下载 + 真实出声（时长 > 0.25 秒）才会写入并盖「已过检验」**。
+
+**2. C 档 F5-TTS（情绪参考音 · 轻量克隆）—— 已实测通过 ✅**
+
+- 权重：`SWivid/F5-TTS` 的 `F5TTS_v1_Base\model_1250000.safetensors`（1,286 MB）+ `charactr/vocos-mel-24khz` 声码器（54 MB），合计约 1.34 GB。
+- 情绪方式：**参考音决定一切**——音色和情绪都来自参考音；想「同一把嗓子换情绪」就换同一说话人的另一段情绪参考音（本软件内置 12 段：中英各 6 种情绪，同一个说话人）。选了某句的情绪后，界面会自动按「同语言 + 同性别优先」匹配到对应的那段情绪参考音。
+- 本机实测（i5-6200U 2 核 / 8 GB / 纯 CPU）：中文「太好了！我们终于赶上了这班车。」→ 输出 24 kHz、3.08 秒、峰值 0.679、RMS 0.091（真人声，非静音）；`nfe_step=24` 时耗时 367 秒（RTF 119），之后**后端默认 `nfe_step` 降到 8**（约 3 倍快，短句仍可用）。已写入实测榜：`C 档 · F5-TTS · 中文 · 情绪参考音 · 3.08s / 367.16s / RTF 119.10 · ✅真实出声`。
+- 兼容补丁：torchaudio 2.11 的音频 I/O 改走 torchcodec，需要系统 FFmpeg 7 的 DLL；后端里把 `torchaudio.load/save` 换成 `soundfile` 实现（只读参考音、写结果 wav），不必再拖 100 MB 的 FFmpeg。
+
+**3. B 档 IndexTTS2（原生情绪 · 中文最强）—— 环境已就位，权重未下载（如实标注）**
+
+- 能力（对照 `indextts/infer_v2.py` 源码）：情绪向量 `emo_vector`（8 维：高兴 / 愤怒 / 悲伤 / 恐惧 / 反感 / 低落 / 惊讶 / 平静）、情绪权重 `emo_alpha`（0~1.2，向量分支内部按 0~1 裁剪）、情绪参考音 `emo_audio_prompt`、情绪文字指令 `emo_text`（需额外加载 Qwen 情绪模型）；参考音定音色，情绪向量 / 情绪参考音定情绪，即「同一把嗓子按内容变情绪」。
+- 已就位：源码 `data\engine_packs\indextts2\src\index-tts`（227 个文件、2.42 MB，`indextts\infer_v2.py`、`gpt\model_v2.py`、`checkpoints\pinyin.vocab` 均在；走 jsDelivr 逐文件下载，避开 codeload 27 KB/s 的龟速）；**独立 venv** `data\engine_packs\indextts2\venv`（torch 2.8.0+cpu、torchaudio 2.8.0、transformers 4.52.1，与共享底座隔离，不与 F5 的 torch 2.16 + transformers 5.24 打架；`engine_pack.pack_python(pid)` 会优先用包内 venv）。
+- **未完成**：主权重（约 3.6 GB）+ 辅助模型 w2v-bert-2.0 / MaskGCT / campplus / BigVGAN（约 2.9 GB）共约 6.8 GB **没有下载**；本机 8 GB 内存（光加载 F5 的 1.35 GB 权重就一度 0xC0000005 崩溃，关掉无关进程腾出 2 GB 才成功）+ 2 核 CPU 基本跑不动 IndexTTS2。所以界面上它显示 `⬇未下载`、`— 未验证出声`，**不进实测榜、不盖已过检验章**；有 16 GB 内存或独显的机器在面板里点「下载并安装」即可继续。
+
+**4. 共享底座与体积**
+
+- 共享底座 `data\engine_packs\runtime`：便携 Python 3.11.10 + `torch 2.16.0+cpu` + `torchaudio 2.11.1+cpu` + numpy / scipy / soundfile / librosa / huggingface_hub / modelscope，本机实测 1,867 MB（全部在 exe 外）。镜像：`pypi.tuna.tsinghua.edu.cn`（约 2.2 MB/s）、`hf-mirror.com`（约 2.2 MB/s）。
+- **exe 体积**：v1.7.0 的 75,013,029 字节 → v1.8.0 **75,062,084 字节（71.6 MB，MD5 `3F38AD96F093B3DCD7F8E7E8436ED33D`）**，只增加 49 KB（`engine_bridge/` 的 Python 脚本 + 引擎包面板代码），**远低于 100 MB 上限**；`TTS-Lab.spec` 只多打了 `engine_bridge` 一个 datas。
+
+**5. 验证与踩过的坑**
+
+- 自动化巡检 `scripts\_emo_ui_test.py` 全部 PASS，新增 6 项断言：两个子页签、引擎包列表 2 行、实测榜 ≥1 条真实出声记录、情绪按键能查到同说话人的情绪参考音（`happy` → `emo-zh-happy.wav`）、F5-TTS 出现在情绪页模型下拉、底座状态文字正常。
+- `scripts\_pack_f5_test.py`：端到端子进程链路（自检 → 起 worker → 加载 1.35 GB 权重 → 合成 → 存 wav → 校验非静音）。
+- 修掉的 3 个真 bug：① `check_ready()` / `badge()` 把 `state()["runtime"]` 当字典用（它实际是 bool）→ 一直报「底座没装好」；② F5 权重实际落在 `ckpt\F5TTS_v1_Base\` 子目录而自检 / 后端按扁平路径找 → 加了双路径兼容；③ torchaudio 2.11 音频 I/O 依赖 FFmpeg 7 DLL → 用 soundfile 顶替。
+- 环境提醒：`data\emotion_bench.json` 记录实测榜；`data\engine_packs\<pack>\installed.json` 记录「已安装 / 已过检验」。
 
 ## v1.7.0 新增（2026-12-23）—— 第 8 页签「🎭 情绪 / 台词」（A 档）
 
@@ -459,4 +501,4 @@ python -m venv .venv313
 .\.venv313\Scripts\pyinstaller.exe TTS-Lab.spec --noconfirm --clean
 ```
 
-打包产物在 `dist\`，复制为 `朗读模型试听台v1.7.0.exe` 后放到本目录；把 `models/`、`data/`、`outputs/` 放在 exe 同一目录即可继续用已有模型与数据。旧版 exe（`中文朗读模型试听台.exe` v1.3.1、`中英文朗读模型试听台v1.4.0.exe`、`朗读模型试听台v1.4.1/1.4.2/1.4.3/1.5.0/1.6.0.exe`）保留未覆盖，可随时对照。
+打包产物在 `dist\`，复制为 `朗读模型试听台v1.8.0.exe` 后放到本目录；把 `models/`、`data/`、`outputs/` 放在 exe 同一目录即可继续用已有模型与数据（B/C 档引擎包在 `data/engine_packs/`，不进 exe）。旧版 exe（`中文朗读模型试听台.exe` v1.3.1、`中英文朗读模型试听台v1.4.0.exe`、`朗读模型试听台v1.4.1/1.4.2/1.4.3/1.5.0/1.6.0/1.7.0.exe`）保留未覆盖，可随时对照。

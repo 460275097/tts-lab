@@ -14,7 +14,7 @@ from tkinter import filedialog, messagebox, simpledialog, ttk
 import numpy as np
 
 from . import (bench, catalog, clone, clone_catalog, clone_rank, config, detect, downloader, emotion, en_research,
-               engine, envs, license, mirrors, player, presets, ranking, texts)
+               engine, engine_pack, envs, license, mirrors, player, presets, ranking, texts)
 
 BG = "#f6f7fb"
 CARD = "#ffffff"
@@ -1585,6 +1585,10 @@ class App(tk.Tk):
                 pass
         elif kind == "emo_result":
             self._add_emo_result(msg[1])
+        elif kind == "pack_check":
+            self._on_pack_check(msg[1], bool(msg[2]), msg[3] if len(msg) > 3 else "")
+        elif kind == "pack_bench":
+            self._refresh_packs()
         elif kind == "emo_task_err":
             self._emo_errs = getattr(self, "_emo_errs", [])
             self._emo_errs.append(msg[1])
@@ -4604,8 +4608,17 @@ class App(tk.Tk):
                             "不是原生情绪。要真正的喜怒哀乐自由切换，需 IndexTTS2 / KittenTTS 2 等独立引擎包（点「原生标记预览」看同一脚本怎么传给它们）。",
                   style="Muted.TLabel", wraplength=1250).pack(anchor="w", padx=12)
 
+        # 两个子页签：A 档（近似，进程内 ONNX）/ B·C 档（引擎包，子进程原生情绪），互不干扰
+        self.emo_nb = ttk.Notebook(tab)
+        self.emo_nb.pack(fill="both", expand=True, padx=6, pady=(2, 4))
+        pA = ttk.Frame(self.emo_nb)
+        pB = ttk.Frame(self.emo_nb)
+        self.emo_nb.add(pA, text=" ① 情绪脚本（A 档 · 近似合成，已装 ONNX 模型） ")
+        self.emo_nb.add(pB, text=" ② 情绪引擎包（B/C 档 · 原生情绪，需单独下载） ")
+        self._build_emo_packs(pB)
+
         # ① 模型 + 文本
-        top = ttk.LabelFrame(tab, text=" ① 选试听模型 + 文本 → 分析成情绪脚本（可逐句修改） ", padding=6)
+        top = ttk.LabelFrame(pA, text=" ① 选试听模型 + 文本 → 分析成情绪脚本（可逐句修改） ", padding=6)
         top.pack(fill="x", padx=8, pady=(4, 2))
         row1 = ttk.Frame(top)
         row1.pack(fill="x")
@@ -4652,7 +4665,7 @@ class App(tk.Tk):
         self.lbl_emo_script_info.pack(side="left", padx=10)
 
         # ② 脚本表 + 编辑面板
-        mid = ttk.Frame(tab)
+        mid = ttk.Frame(pA)
         mid.pack(fill="x", padx=8, pady=(2, 0))
         tw = ttk.Frame(mid)
         tw.pack(side="left", fill="both", expand=True)
@@ -4709,7 +4722,7 @@ class App(tk.Tk):
             row=r_ + 1, column=0, columnspan=4, sticky="w", pady=(3, 0))
 
         # ③ 全局开关 + 操作
-        ctl = ttk.Frame(tab)
+        ctl = ttk.Frame(pA)
         ctl.pack(fill="x", padx=8, pady=(4, 0))
         self.emo_on_var = tk.BooleanVar(value=bool(env_def["enabled"]))
         ttk.Checkbutton(ctl, text="启用情绪脚本（环境变量 TTS_EMOTION）", variable=self.emo_on_var,
@@ -4730,7 +4743,7 @@ class App(tk.Tk):
         ttk.Label(ctl, text="(TTS_EMOTION=0 关闭 / TTS_EMOTION_STRENGTH=0~1 设默认强度，实际以本栏为准)",
                   style="Muted.TLabel").pack(side="left", padx=8)
 
-        act = ttk.Frame(tab)
+        act = ttk.Frame(pA)
         act.pack(fill="x", padx=8, pady=(4, 2))
         self.btn_emo_test = ttk.Button(act, text="▶ 试听情绪脚本（全部句子）", style="Accent.TButton",
                                        command=lambda: self._emo_test("all"))
@@ -4747,7 +4760,7 @@ class App(tk.Tk):
         self.emo_status_lbl.pack(side="left", padx=10)
 
         # ④ 情绪听感记录
-        wrap = ttk.Frame(tab)
+        wrap = ttk.Frame(pA)
         wrap.pack(fill="both", expand=True, padx=8, pady=(2, 6))
         ttk.Label(wrap, text="情绪听感记录（双击任意一行重播；A/B 对照会依次播放原声与情绪脚本）",
                   style="Muted.TLabel").pack(anchor="w")
@@ -4768,6 +4781,278 @@ class App(tk.Tk):
         self._refresh_emo_models()
         self._emo_update_hint()
 
+    # ---------------- B/C 档：情绪引擎包（子进程 + 便携 Python，exe 不打包 torch） ----------------
+    def _build_emo_packs(self, pB):
+        ttk.Label(pB, text="B/C 档走「独立引擎包」：exe 里只放引擎包管理器（几十 KB 代码），PyTorch 与权重全部下载到 data\\engine_packs，"
+                           "exe 体积不变（仍 < 100 MB）。先装共享底座（便携 Python 3.11 + CPU torch，约 1.5 GB），再装各引擎包。"
+                           "规则：只有真实下载 + 成功出声试听，才会盖「✅已过检验」并进下面的实测榜。",
+                  style="Muted.TLabel", wraplength=1250).pack(anchor="w", padx=8, pady=(6, 2))
+
+        rt = ttk.LabelFrame(pB, text=" ⓪ 共享底座（所有引擎包共用：便携 Python + CPU torch/torchaudio） ", padding=6)
+        rt.pack(fill="x", padx=8, pady=(2, 4))
+        self.lbl_pack_rt = ttk.Label(rt, text="正在检测…", style="Muted.TLabel")
+        self.lbl_pack_rt.pack(side="left")
+        ttk.Button(rt, text="安装 / 修复共享底座", command=self._pack_install_runtime).pack(side="left", padx=(10, 0))
+        ttk.Button(rt, text="刷新状态", command=self._refresh_packs).pack(side="left", padx=(6, 0))
+        ttk.Button(rt, text="打开引擎包目录", command=self._pack_open_root).pack(side="left", padx=(6, 0))
+
+        pk = ttk.LabelFrame(pB, text=" ① 情绪引擎包（点一行 → 下载 / 自检 / 试听验证） ", padding=6)
+        pk.pack(fill="x", padx=8, pady=(2, 4))
+        cols = ("tier", "name", "appr", "size", "status", "pass")
+        self.tree_packs = ttk.Treeview(pk, columns=cols, show="headings", height=3, selectmode="browse")
+        for col, txt, w, anchor in (("tier", "档位", 54, "center"), ("name", "引擎包", 300, "w"),
+                                    ("appr", "预计体积", 96, "e"), ("size", "实占", 84, "e"),
+                                    ("status", "状态", 190, "w"), ("pass", "检验", 150, "w")):
+            self.tree_packs.heading(col, text=txt)
+            self.tree_packs.column(col, width=w, anchor=anchor)
+        self.tree_packs.pack(fill="x")
+        pr = ttk.Frame(pk)
+        pr.pack(fill="x", pady=(5, 0))
+        ttk.Button(pr, text="⬇ 下载并安装选中包", style="Accent.TButton",
+                   command=self._pack_install_selected).pack(side="left")
+        ttk.Button(pr, text="✔ 运行自检", command=self._pack_check_selected).pack(side="left", padx=(6, 0))
+        ttk.Button(pr, text="📄 看安装日志", command=self._pack_show_log).pack(side="left", padx=(6, 0))
+        ttk.Button(pr, text="📂 打开包目录", command=self._pack_open_selected).pack(side="left", padx=(6, 0))
+        ttk.Button(pr, text="🌐 厂商仓库", command=self._pack_open_repo).pack(side="left", padx=(6, 0))
+        self.lbl_pack_msg = ttk.Label(pr, text="", style="Muted.TLabel")
+        self.lbl_pack_msg.pack(side="left", padx=10)
+
+        kb = ttk.LabelFrame(pB, text=" ② 情绪按键（选中脚本里的一句 → 点按键套用；原生引擎真的会变语气，A 档只是近似） ", padding=6)
+        kb.pack(fill="x", padx=8, pady=(2, 4))
+        grid = ttk.Frame(kb)
+        grid.pack(side="left")
+        self._pack_emo_keys = list(emotion.EMOTIONS.keys())
+        for i, k in enumerate(self._pack_emo_keys):
+            v = emotion.EMOTIONS[k]
+            ttk.Button(grid, text=f"{v['label']}", width=9,
+                       command=lambda kk=k: self._pack_apply_emotion(kk)).grid(
+                row=i // 3, column=i % 3, padx=2, pady=2, sticky="we")
+        right = ttk.Frame(kb)
+        right.pack(side="left", fill="x", expand=True, padx=(12, 0))
+        r1 = ttk.Frame(right)
+        r1.pack(fill="x")
+        ttk.Label(r1, text="情绪强度权重（emo_alpha）").pack(side="left")
+        self.pack_alpha_var = tk.DoubleVar(value=1.0)
+        ttk.Scale(r1, from_=0.0, to=1.2, orient="horizontal", length=150, variable=self.pack_alpha_var,
+                  command=lambda e: self._pack_alpha_label()).pack(side="left", padx=6)
+        self.lbl_pack_alpha = ttk.Label(r1, text="1.00", style="Muted.TLabel", width=5)
+        self.lbl_pack_alpha.pack(side="left")
+        ttk.Label(r1, text="  0 = 只保留音色（平静）· 1.0 = 标准 · >1 = 夸张（模型内部对向量按 0~1 裁剪）",
+                  style="Muted.TLabel").pack(side="left")
+        r2 = ttk.Frame(right)
+        r2.pack(fill="x", pady=(4, 0))
+        ttk.Label(r2, text="情绪文字指令").pack(side="left")
+        self.pack_emo_text_var = tk.StringVar()
+        ttk.Entry(r2, textvariable=self.pack_emo_text_var, width=30).pack(side="left", padx=6)
+        ttk.Label(r2, text="例：温柔地说 / 愤怒地喊（IndexTTS2 需加载 Qwen 情绪模型；F5 无此入口，情绪看参考音）",
+                  style="Muted.TLabel").pack(side="left")
+        r3 = ttk.Frame(right)
+        r3.pack(fill="x", pady=(4, 0))
+        ttk.Button(r3, text="套用到选中句 + 文字指令", command=self._pack_apply_all).pack(side="left")
+        ttk.Label(r3, text="提示：情绪参考音在「① 情绪脚本」页签右上「克隆参考音」里选（12 段内置情绪参考音，同一说话人）",
+                  style="Muted.TLabel").pack(side="left", padx=8)
+
+        bn = ttk.LabelFrame(pB, text=" ③ 情绪引擎实测榜（只有真实下载 + 成功出声的才进榜，按 RTF 从快到慢） ", padding=6)
+        bn.pack(fill="both", expand=True, padx=8, pady=(2, 6))
+        bcols = ("tier", "model", "lang", "langs", "emo", "alpha", "dur", "gen", "rtf", "pass", "time")
+        self.tree_emo_bench = ttk.Treeview(bn, columns=bcols, show="headings", height=4, selectmode="browse")
+        for col, txt, w, anchor in (("tier", "档位", 46, "center"), ("model", "引擎", 150, "w"),
+                                    ("lang", "实测语言", 66, "center"), ("langs", "支持语言", 96, "w"),
+                                    ("emo", "情绪方式", 130, "w"), ("alpha", "权重", 46, "e"),
+                                    ("dur", "时长", 56, "e"), ("gen", "耗时", 60, "e"), ("rtf", "RTF", 50, "e"),
+                                    ("pass", "检验", 120, "w"), ("time", "时间", 120, "w")):
+            self.tree_emo_bench.heading(col, text=txt)
+            self.tree_emo_bench.column(col, width=w, anchor=anchor)
+        bsb = ttk.Scrollbar(bn, orient="vertical", command=self.tree_emo_bench.yview)
+        self.tree_emo_bench.configure(yscrollcommand=bsb.set)
+        self.tree_emo_bench.pack(side="left", fill="both", expand=True)
+        bsb.pack(side="right", fill="y")
+
+        self._refresh_packs()
+
+    def _pack_alpha_label(self):
+        try:
+            self.lbl_pack_alpha.configure(text=f"{float(self.pack_alpha_var.get()):.2f}")
+        except Exception:
+            pass
+
+    def _pack_sel_id(self) -> str:
+        try:
+            sel = self.tree_packs.selection()
+            if not sel:
+                return ""
+            vals = self.tree_packs.item(sel[0], "values")
+            return str(sel[0])
+        except Exception:
+            return ""
+
+    def _refresh_packs(self):
+        if not hasattr(self, "tree_packs"):
+            return
+        try:
+            rt = engine_pack.runtime_status()
+            if rt.get("ok"):
+                self.lbl_pack_rt.configure(
+                    text=f"✅ 共享底座已装好：{rt.get('mb', 0):.0f} MB · torch {rt.get('torch', '?')} · {rt.get('stamp', '')}")
+            else:
+                self.lbl_pack_rt.configure(text="⬇ 共享底座未安装（约 1.2~1.6 GB，一次装好所有包共用）")
+        except Exception as e:
+            try:
+                self.lbl_pack_rt.configure(text=f"底座检测失败：{e}")
+            except Exception:
+                pass
+        try:
+            self.tree_packs.delete(*self.tree_packs.get_children())
+            for p in engine_pack.PACKS:
+                st = engine_pack.state(p["id"])
+                if st.get("installed"):
+                    status = "✅已下载" if not st.get("busy") else "⏳安装中"
+                elif st.get("busy"):
+                    status = f"⏳安装中 {st.get('pct', 0)}%"
+                elif not st.get("runtime"):
+                    status = "⬇未下载（需先装底座）"
+                else:
+                    status = "⬇未下载"
+                if st.get("stage") and st.get("busy"):
+                    status += f" · {st.get('stage')}"
+                passed = ("✅已过检验 " + (st.get("checked_at") or "")) if st.get("checked") else "— 未验证出声"
+                self.tree_packs.insert("", "end", iid=p["id"], values=(
+                    p["tier"], p["name"], f"{p['appr_mb'] / 1024:.1f} GB",
+                    f"{st.get('mb', 0):.0f} MB", status, passed))
+            kids = self.tree_packs.get_children()
+            if kids and not self.tree_packs.selection():
+                self.tree_packs.selection_set(kids[0])
+        except Exception as e:
+            config.log(f"[引擎包] 刷新失败：{e}")
+        self._refresh_emo_bench()
+
+    def _refresh_emo_bench(self):
+        if not hasattr(self, "tree_emo_bench"):
+            return
+        try:
+            self.tree_emo_bench.delete(*self.tree_emo_bench.get_children())
+            for i, r in enumerate(engine_pack.bench_rank()):
+                self.tree_emo_bench.insert("", "end", iid=f"b{i}", values=(
+                    r.get("tier", ""), r.get("model", ""), r.get("lang", ""), r.get("langs", ""),
+                    r.get("emotion", ""), f"{float(r.get('alpha') or 0):.2f}",
+                    f"{float(r.get('dur') or 0):.2f}s", f"{float(r.get('gen') or 0):.2f}s",
+                    f"{float(r.get('rtf') or 0):.2f}", "✅真实出声" if r.get("verified") else "—",
+                    r.get("time", "")))
+        except Exception:
+            pass
+
+    def _pack_install_runtime(self):
+        if self.busy:
+            self.status("正在忙，等当前任务结束", "#b45309")
+            return
+        ok, msg = engine_pack.install_runtime()
+        config.log(f"[引擎包] 底座安装启动：{ok} {msg}")
+        self.lbl_pack_msg.configure(text=msg)
+        self.status(msg if not ok else "共享底座开始后台安装（约 1~2 GB，看日志或点刷新）", "#15803d" if ok else "#b91c1c")
+        self._refresh_packs()
+
+    def _pack_install_selected(self):
+        pid = self._pack_sel_id()
+        if not pid:
+            messagebox.showinfo("提示", "先在上面选一个引擎包")
+            return
+        p = engine_pack.PACK_BY_ID.get(pid, {})
+        if not messagebox.askyesno("确认下载", f"要下载并安装 {p.get('name', pid)} 吗？\n\n"
+                                   f"预计体积约 {p.get('appr_mb', 0) / 1024:.1f} GB（不含共享底座）。\n"
+                                   f"下载在后台进行，可能要几十分钟到几小时（看网速）；期间可正常用其它页签。"):
+            return
+        ok, msg = engine_pack.install(pid)
+        config.log(f"[引擎包] {pid} 安装启动：{ok} {msg}")
+        self.lbl_pack_msg.configure(text=msg)
+        self.status(msg, "#15803d" if ok else "#b91c1c")
+        self._refresh_packs()
+
+    def _pack_check_selected(self):
+        pid = self._pack_sel_id()
+        if not pid:
+            return
+        self.lbl_pack_msg.configure(text="自检中（import 依赖 + 查权重，约 10~60 秒）…")
+        self.update_idletasks()
+
+        def work():
+            ok, txt = engine_pack.check_ready(pid)
+            self.q.put(("pack_check", pid, ok, txt))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def _pack_show_log(self):
+        pid = self._pack_sel_id()
+        if not pid:
+            return
+        st = engine_pack.state(pid)
+        dlg = tk.Toplevel(self)
+        dlg.title(f"{pid} 安装日志（最后 2500 字）")
+        dlg.geometry("900x560")
+        txt = tk.Text(dlg, wrap="word", font=self.f_base)
+        txt.pack(fill="both", expand=True)
+        txt.insert("1.0", st.get("log_tail") or "（还没有日志：先点「下载并安装」）")
+        txt.configure(state="disabled")
+
+    def _pack_open_root(self):
+        try:
+            os.startfile(engine_pack.packs_root())
+        except Exception as e:
+            messagebox.showerror("打开失败", str(e))
+
+    def _pack_open_selected(self):
+        pid = self._pack_sel_id()
+        if not pid:
+            return
+        try:
+            os.startfile(engine_pack.pack_dir(pid))
+        except Exception as e:
+            messagebox.showerror("打开失败", str(e))
+
+    def _pack_open_repo(self):
+        pid = self._pack_sel_id()
+        p = engine_pack.PACK_BY_ID.get(pid, {})
+        if p.get("repo"):
+            __import__("webbrowser").open(p["repo"])
+
+    def _pack_apply_emotion(self, key: str):
+        sel = self.tree_emo.selection()
+        if not sel:
+            messagebox.showinfo("提示", "先在「① 情绪脚本」页签里点一句，再回来点情绪按键")
+            return
+        i = int(sel[0])
+        s = dict(self.emo_segments[i])
+        s["emotion"] = key
+        try:
+            s["intensity"] = max(0.0, min(1.2, float(self.pack_alpha_var.get())))
+        except Exception:
+            s["intensity"] = 1.0
+        self.emo_segments[i] = emotion.normalize_segment(s)
+        self.emo_nb.select(0)
+        self._emo_fill_tree(i)
+        self.status(f"第 {i + 1} 句已套用「{emotion.EMOTIONS[key]['label']}」· 权重 {self.emo_segments[i]['intensity']:.2f}", "#15803d")
+
+    def _pack_apply_all(self):
+        sel = self.tree_emo.selection()
+        if not sel:
+            messagebox.showinfo("提示", "先在「① 情绪脚本」页签里点一句")
+            return
+        txt = (self.pack_emo_text_var.get() or "").strip()
+        i = int(sel[0])
+        s = dict(self.emo_segments[i])
+        s["emo_text"] = txt
+        try:
+            s["intensity"] = max(0.0, min(1.2, float(self.pack_alpha_var.get())))
+        except Exception:
+            pass
+        self.emo_segments[i] = emotion.normalize_segment(s)
+        self.emo_nb.select(0)
+        self._emo_fill_tree(i)
+        self.status(f"第 {i + 1} 句已写入情绪文字指令：{txt or '（空）'}", "#15803d")
+
+    def _on_pack_check(self, pid, ok, txt):
+        self.lbl_pack_msg.configure(text=("✅ 自检通过：" if ok else "❌ 自检未通过：") + (txt or "")[-160:])
+        self.status(f"{pid} 自检{'通过' if ok else '未通过'}", "#15803d" if ok else "#b91c1c")
+
     def _refresh_emo_models(self):
         if not hasattr(self, "cb_emo_model"):
             return
@@ -4784,6 +5069,15 @@ class App(tk.Tk):
             self._emo_model_map[disp] = m
             disps.append(disp)
         self.cb_emo_model.configure(values=disps)
+        # B/C 档：情绪引擎包（IndexTTS2 / F5-TTS）也放进同一个下拉，前面带档位与状态徽标
+        try:
+            for mp in engine_pack.model_list(self.settings):
+                disp = mp["name"]
+                self._emo_model_map[disp] = mp
+                disps.append(disp)
+            self.cb_emo_model.configure(values=disps)
+        except Exception as e:
+            config.log(f"[情绪] 引擎包列表读取失败：{e}")
         pick = next((d for d, m in self._emo_model_map.items() if m["name"] == old_name), "")
         if not pick and disps:
             # 优先挑一个中文模型（情绪演示最自然），没有就第一项
@@ -4824,6 +5118,27 @@ class App(tk.Tk):
         except Exception:
             return {}
 
+    def _emo_ref_for_emotion(self, key: str):
+        """给引擎包用：情绪 key → 同说话人（同语言/性别优先）的那段情绪参考音 → (路径, 参考文本)。"""
+        try:
+            refs = clone.list_refs()
+        except Exception:
+            return ("", "")
+        cur = self._emo_selected_ref()
+        lang = cur.get("lang") or ""
+        gender = cur.get("gender") or ""
+        cands = [r for r in refs if (r.get("emotion") or "") == key]
+        if not cands:
+            return ("", "")
+        for picker in (lambda r: (r.get("lang") or "") == lang and (r.get("gender") or "") == gender,
+                       lambda r: (r.get("lang") or "") == lang,
+                       lambda r: True):
+            got = [r for r in cands if picker(r)]
+            if got:
+                r = got[0]
+                return (r.get("path") or "", r.get("text") or "")
+        return ("", "")
+
     def _emo_preview_ref(self):
         r = self._emo_selected_ref()
         if not r:
@@ -4857,8 +5172,17 @@ class App(tk.Tk):
             self.lbl_emo_hint.configure(text="还没有已下载的模型：先到「试听台」或「英文 / 混合」页签下载一个模型。")
             return
         spec = m["spec"]
-        eng = detect.ENGINE_LABEL.get(spec.get("type"), spec.get("type"))
+        t = str(spec.get("type") or "")
         mode = "情绪脚本已启用" if on else "已关闭（TTS_EMOTION=0 → 按中性原声合成）"
+        if t.startswith("pack:"):
+            pack = spec.get("pack") or {}
+            need = "；".join(pack.get("emotion_modes") or [])
+            self.lbl_emo_hint.configure(
+                text=f"当前模型：{pack.get('short') or spec.get('pack_id')}（{pack.get('tier_label', '')}）· {mode} · 权重 {st:.2f}"
+                     f" → 原生情绪通道：{need}。参考音定音色（{pack.get('lang_label', '')}），情绪由情绪向量 / 情绪参考音决定。"
+                     f"⚠ {pack.get('limits', '')}")
+            return
+        eng = detect.ENGINE_LABEL.get(t, t)
         self.lbl_emo_hint.configure(
             text=f"当前模型：{eng}（{m['name']}）· {mode} · 总强度 {st:.2f} → 近似适配：语速 / 音高移调±4 半音 / 重读慢读加重 / 句间停顿 / 响度。"
                  f"⚠ 近似效果，不是原生情绪。")
@@ -5077,6 +5401,27 @@ class App(tk.Tk):
             segs = [segs[i]]
             self.lbl_emo_script_info.configure(text=f"仅试听第 {i + 1} 句：{segs[0]['text'][:24]}")
         spec = m["spec"]
+        is_pack = str(spec.get("type") or "").startswith("pack:")
+        pack_id = str(spec.get("pack_id") or "")
+        pack_ref = {}
+        if is_pack:
+            pack = spec.get("pack") or {}
+            if pack.get("need_ref"):
+                pack_ref = self._emo_selected_ref()
+                if not pack_ref:
+                    messagebox.showwarning(
+                        "缺少参考音",
+                        f"{pack.get('short') or pack_id} 需要一段参考音来定音色：\n\n"
+                        "请在本页右上「克隆参考音」里选一段（内置 16 段，其中 12 段是同一说话人的不同情绪参考音，"
+                        "换一段就等于换一种情绪）。")
+                    return
+                if pack.get("need_ref_text") and not str(pack_ref.get("text") or "").strip():
+                    messagebox.showwarning(
+                        "缺少参考文本",
+                        f"{pack.get('short') or pack_id} 需要「参考文本」（参考音里念的原话）：\n\n"
+                        f"到「克隆 / 声音复刻」→「参考音库」选中「{pack_ref.get('name')}」，"
+                        "把那段音频里念的字原样填上并点「保存参考文本」。")
+                    return
         if spec.get("type") == "zipvoice":
             r = self._emo_selected_ref()
             if not r:
@@ -5107,22 +5452,29 @@ class App(tk.Tk):
             try:
                 self.q.put(("emo_status", f"加载模型 {m_copy['name']}…"))
                 sp = dict(m_copy["spec"])
-                err = engine.ensure_ready(m_copy["dir"], sp)
-                if err:
-                    raise RuntimeError(err)
-                variants = list(sp.get("variants") or [])
-                tts, chosen, errs = None, "", []
-                for v in variants:
-                    if self.cancel_evt.is_set():
-                        break
-                    try:
-                        tts = engine.get_tts(m_copy["dir"], sp, v, threads)
-                        chosen = v
-                        break
-                    except Exception as ve:
-                        errs.append(f"{os.path.basename(v) or '默认'}：{ve}")
-                if tts is None:
-                    raise RuntimeError("；".join(errs) or "模型加载失败")
+                if is_pack:
+                    self.q.put(("emo_status", f"启动引擎包子进程（{pack_id}）…首次要加载权重，较慢，请等"))
+                    tts = engine_pack.get_adapter(pack_id, str(pack_ref.get("path") or ""),
+                                                  str(pack_ref.get("text") or ""), threads)
+                    tts.set_emo_ref_lookup(self._emo_ref_for_emotion)
+                    chosen = f"{pack_id} · 子进程"
+                else:
+                    err = engine.ensure_ready(m_copy["dir"], sp)
+                    if err:
+                        raise RuntimeError(err)
+                    variants = list(sp.get("variants") or [])
+                    tts, chosen, errs = None, "", []
+                    for v in variants:
+                        if self.cancel_evt.is_set():
+                            break
+                        try:
+                            tts = engine.get_tts(m_copy["dir"], sp, v, threads)
+                            chosen = v
+                            break
+                        except Exception as ve:
+                            errs.append(f"{os.path.basename(v) or '默认'}：{ve}")
+                    if tts is None:
+                        raise RuntimeError("；".join(errs) or "模型加载失败")
                 if mode == "ab":
                     passes = [("A/B·原声", True), ("A/B·情绪脚本", False)]
                 elif not on:
@@ -5174,6 +5526,30 @@ class App(tk.Tk):
                             "neutral": neutral, "gain": gain, "peak": raw_peak,
                             "adapter": "近似（sherpa-onnx 无原生情绪参数）"}
                     done_items.append(item)
+                    if is_pack and not neutral and dur > 0.25:
+                        # 只有真实下载 + 真实出声，才进「情绪引擎实测榜」并盖「已过检验」
+                        try:
+                            txt_all = " ".join(str(x.get("text") or "") for x in segs)
+                            has_zh = any("\u4e00" <= c <= "\u9fff" for c in txt_all)
+                            has_en = any("a" <= c.lower() <= "z" for c in txt_all)
+                            lang_tag = "中英混合" if (has_zh and has_en) else ("中文" if has_zh else "英文")
+                            pack = spec.get("pack") or {}
+                            emo_mode = ("文字指令" if any(x.get("emo_text") for x in segs)
+                                        else ("情绪参考音" if "audio" in (pack.get("emotion_modes") or []) else "情绪向量"))
+                            rtf = dt / max(dur, 0.01)
+                            engine_pack.bench_add({
+                                "tier": pack.get("tier", ""), "pack": pack_id,
+                                "model": pack.get("short") or pack_id,
+                                "lang": lang_tag, "langs": pack.get("lang_label", ""),
+                                "emotion": emo_mode, "alpha": round(strength, 2),
+                                "dur": round(dur, 2), "gen": round(dt, 2), "rtf": round(rtf, 2),
+                                "verified": True, "time": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
+                                "note": f"参考音 {str(pack_ref.get('name') or '')} · 情绪 {emo_summary}",
+                            })
+                            engine_pack.mark_checked(pack_id, f"真实出声 {dur:.2f}s · {lang_tag} · RTF {rtf:.2f}")
+                            self.q.put(("pack_bench", None))
+                        except Exception as be:
+                            config.log(f"[情绪] 实测榜写入失败：{be}")
                     self.q.put(("emo_result", item))
                 self.q.put(("emo_done", done_items))
             except Exception as e:

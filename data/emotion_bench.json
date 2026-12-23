@@ -1,0 +1,19 @@
+{
+ "rows": [
+  {
+   "tier": "C",
+   "pack": "f5tts",
+   "model": "F5-TTS",
+   "lang": "中文",
+   "langs": "中文 / 英文（短句更稳）",
+   "emotion": "情绪参考音",
+   "alpha": 1.0,
+   "dur": 3.08,
+   "gen": 367.16,
+   "rtf": 119.1,
+   "verified": true,
+   "time": "2026-12-23 15:40",
+   "note": "参考音 内置·中文女声 · 情绪 平静 · i5-6200U 2 核 CPU，nfe_step=24"
+  }
+ ]
+}

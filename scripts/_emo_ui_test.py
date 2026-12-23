@@ -121,7 +121,8 @@ def main():
         # 5) 原生标记预览
         app._emo_show_native()
         app.update()
-        chk("原生对照窗口里面有 5 个后端", app.lb_emo_native.size() == 5, app.lb_emo_native.size())
+        chk("原生对照窗口后端数量与 NATIVE_BACKENDS 一致", app.lb_emo_native.size() == len(emotion.NATIVE_BACKENDS),
+            app.lb_emo_native.size())
         app.lb_emo_native.selection_set(0)
         app._emo_native_show_index()
         t0 = app.txt_emo_native.get("1.0", "end")
@@ -209,6 +210,18 @@ def main():
             if len(app.emo_results) == n_zv + 1:
                 z = list(app.emo_results.values())[-1]
                 chk("ZipVoice 情绪音频非静音", z["dur"] > 0.5 and z["peak"] > 0.01, (round(z["dur"], 2), round(z["peak"], 3)))
+
+        # 9.5) B/C 档：情绪引擎包面板
+        chk("情绪页签分成两个子页签（A 档脚本 / B·C 档引擎包）", len(app.emo_nb.tabs()) == 2, len(app.emo_nb.tabs()))
+        chk("引擎包列表 2 行（IndexTTS2 / F5-TTS）", len(app.tree_packs.get_children()) == 2,
+            len(app.tree_packs.get_children()))
+        chk("实测榜有真实出声记录", len(app.tree_emo_bench.get_children()) >= 1,
+            len(app.tree_emo_bench.get_children()))
+        _p, _t = app._emo_ref_for_emotion("happy")
+        chk("情绪按键能查到同说话人的情绪参考音", bool(_p) and os.path.exists(_p), (_p, str(_t)[:12]))
+        chk("F5-TTS 出现在情绪页模型下拉里",
+            any("F5-TTS" in str(d) for d in app.cb_emo_model.cget("values")), "")
+        chk("引擎包面板有底座状态文字", "底座" in app.lbl_pack_rt.cget("text"), app.lbl_pack_rt.cget("text")[:40])
 
         # 10) 原有文本库/页签未被改动
         chk("主试听文本分类数不变", len(texts.CATEGORIES) >= 7, len(texts.CATEGORIES))

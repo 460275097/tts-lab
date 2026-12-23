@@ -15,6 +15,9 @@ datas = [
     ('app/assets/refs', 'assets/refs'),
     # v1.6.0 克隆参考音库：内置 4 段中英文参考音（软件自己的模型合成，约 0.7 MB）
     ('app/assets/clone_refs', 'assets/clone_refs'),
+    # v1.8.0 B/C 档情绪引擎包：只打包「子进程桥 + 下载/自检脚本」（几十 KB），
+    # PyTorch 与权重一律下到 data/engine_packs，exe 体积不涨。
+    ('engine_bridge', 'engine_bridge'),
 ]
 binaries = []
 hiddenimports = ['numpy', 'requests', 'tqdm', 'app', 'app.ui']
